@@ -32,6 +32,9 @@ extraResources:
   # It is signed with the rest of the app (every Mach-O file in the bundle is).
   - from: build/headless
     to: headless
+  # The server runs this worker directly with the packaged Electron's Node runtime.
+  - from: build/preview-worker
+    to: preview-worker
 mac:
   target: dir
   icon: ../assets/icon/AppIcon.icns

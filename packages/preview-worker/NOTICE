@@ -1,0 +1,3 @@
+The Docker seccomp profile is from Microsoft Playwright v1.63.0 and is distributed under the Apache License, Version 2.0. See LICENSE in the packaged worker and https://github.com/microsoft/playwright/blob/v1.63.0/LICENSE in source distributions.
+
+Source profile: https://github.com/microsoft/playwright/blob/v1.63.0/utils/docker/seccomp_profile.json

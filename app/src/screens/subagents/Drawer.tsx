@@ -24,6 +24,7 @@ import { useOverlayClose } from "../../ui/useOverlayClose";
 import { webStyle } from "../../ui/webstyle.ts";
 import { Dots, ItemView, StickyList, chatMarkdownEnv, usePrefixEnd, useOffWhy } from "../chat/index.ts";
 import { Markdown, MarkdownEnvProvider } from "../markdown/index.ts";
+import { PreviewButton, usePreviewDockWidth } from "../preview/PreviewHosts.tsx";
 import { closeSub, openSub, useNow, useSubThread } from "./hooks.ts";
 import { SubMark, SubName, SubStats } from "./Parts.tsx";
 import { SubScreen } from "./Screen.tsx";
@@ -45,6 +46,7 @@ function useSub(chat: string, sid: string) {
 export function SubagentDrawer() {
   const layout = useLayout();
   const win = useWindowDimensions();
+  const previewWidth = usePreviewDockWidth();
   const t = useTokens();
   const d = useStore((s) => s.subDrawer);
   const phone = layout === "phone";
@@ -61,7 +63,7 @@ export function SubagentDrawer() {
   if (!live || !chat || !d || !sa) return null;
   const root = phone
     ? [styles.fill, { backgroundColor: t.bg }]
-    : [styles.drawer, { width: Math.min(700, Math.round(win.width * 0.58)), backgroundColor: t.bg, borderLeftColor: t.line, boxShadow: t.shadowMd }];
+    : [styles.drawer, { right: previewWidth, width: Math.min(700, Math.round((win.width - previewWidth) * 0.58)), backgroundColor: t.bg, borderLeftColor: t.line, boxShadow: t.shadowMd }];
   return (
     <MarkdownEnvProvider env={chatMarkdownEnv}>
       <View {...tid("sub-drawer", { status: sa.status, waiting: subWaiting(sa), readonly: readOnly, sub: sa.id, layout })} accessibilityLabel="Subagent" style={root as never}>
@@ -136,6 +138,7 @@ function SubThread({ chat, sid, branch, readOnly, onClose, onOpen }: { chat: Cha
               <IconButton {...tid("sub-next")} title="Next subagent" size="sm" onPress={() => step(1)}>{(c) => <Text size={14} style={{ color: c }}>›</Text>}</IconButton>
             </View>
           )}
+          {running && !readOnly && <PreviewButton chat={chat.id} branch={branch} sid={sid} />}
           <IconButton {...tid("sub-close")} title="Close (Esc)" onPress={onClose}>{(c) => <Text size={15} style={{ color: c }}>×</Text>}</IconButton>
         </View>
         <Text {...tid("sub-line", { tone: line.tone })} size={11} numberOfLines={1} style={{ color: line.tone === "live" ? t.ok : line.tone === "error" ? t.danger : t.muted }}>{line.text}</Text>

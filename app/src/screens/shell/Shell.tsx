@@ -10,6 +10,7 @@ import { useTheme } from "../../ui/theme.tsx";
 import { tid } from "../../ui/tid.ts";
 import { ToastHost } from "../../ui/Toast.tsx";
 import { useLayout } from "../../ui/useLayout.ts";
+import { PreviewOverlay } from "../preview/PreviewHosts.tsx";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 import { WideLayout } from "./Layout.tsx";
 import { PhoneStack } from "./PhoneStack.tsx";
@@ -26,6 +27,7 @@ export function Shell() {
     <SafeAreaView {...tid("app-root", { layout })} style={[styles.root, { backgroundColor: t.bg }]}>
       {layout === "phone" ? <PhoneStack /> : <WideLayout layout={layout} />}
       {slots.Overlays.map((Overlay, i) => <Overlay key={i} />)}
+      <PreviewOverlay />
       <ConfirmDialog />
       <ToastHost />
     </SafeAreaView>

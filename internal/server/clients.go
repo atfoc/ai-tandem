@@ -75,6 +75,9 @@ var ClientRoutes = []string{
 	"GET /api/chats/{id}/items",
 	"GET /api/chats/{id}/tree",
 	"GET /api/chats/{id}/context",
+	"GET /api/chats/{id}/preview",
+	"POST /api/chats/{id}/preview",
+	"GET /api/chats/{id}/preview/frame",
 	"GET /api/chats/{id}/subagents/{sid}/items",
 	"PATCH /api/chats/{id}",
 	"POST /api/chats/{id}/messages",
@@ -413,6 +416,9 @@ func (s *Server) ReloadSecret(secret string) int {
 // hello is the body of GET /api/hello: what a client asks first, answered without the secret.
 func (s *Server) hello() map[string]any {
 	out := map[string]any{"app": "ai-whiteboard", "version": version.Version, "featureLevel": FeatureLevel}
+	if s.Preview != nil {
+		out["browserPreview"] = 1
+	}
 	if s.InstanceID != "" {
 		out["instanceId"] = s.InstanceID
 	}

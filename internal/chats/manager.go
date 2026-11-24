@@ -39,9 +39,13 @@ type Deps struct {
 	Spawners map[model.AgentKind]agent.Spawner
 	Namers   map[model.AgentKind]Namer // per-agent auto namers; a missing entry means chats of that agent are not named
 	// Accounts are the Claude accounts, each an agent kind of its own (accounts.go); nil = none.
-	Accounts   Accounts
-	DefaultCwd string
-	MCPURL     string // the fixed MCP endpoint handed to every chat, http://localhost:6006/mcp
+	Accounts             Accounts
+	DefaultCwd           string
+	Preview              bool // advertise the Tandem Preview tools to project chats
+	StopPreviewsForChat  func(string)
+	StopPreviewsForAgent func(model.AgentKind)
+	StopPreviewForWorker func(chat, branch, sid string)
+	MCPURL               string // the fixed MCP endpoint handed to every chat, http://localhost:6006/mcp
 	// Agents is the list of the agents this server can use: a chat is made, given an agent or
 	// started only with one of them. nil = no look-up: every kind is usable.
 	Agents *usable.Set
@@ -1317,7 +1321,7 @@ func (m *Manager) spawnOptions(c *Chat) agent.SpawnOptions {
 	m.ensureToken(c)
 	opts := agent.SpawnOptions{ChatID: c.meta.ID, SessionID: c.meta.SessionID, Resume: c.meta.Locked,
 		Cwd: c.meta.Cwd, Model: c.meta.Model, Effort: m.effortFor(c.meta.Agent, c.meta.Model, c.meta.Effort),
-		MCP: &agent.BoardAccess{MCPURL: m.MCPURL, Token: c.meta.Token}, BoardID: c.meta.Board,
+		MCP: &agent.BoardAccess{MCPURL: m.MCPURL, Token: c.meta.Token}, Preview: m.Preview && c.meta.Cwd != "", BoardID: c.meta.Board,
 		Dir: m.chatDir(c.meta.ID)}
 	if c.meta.Agent == model.Cursor && !c.meta.Locked {
 		opts.SessionID = ""
@@ -2486,6 +2490,9 @@ func (m *Manager) SetArchive(id string, a model.Archive) error {
 	err = m.save(c)
 	out.emitIdentity(c)
 	c.mu.Unlock()
+	if a.Archived && m.StopPreviewsForChat != nil {
+		m.StopPreviewsForChat(id)
+	}
 	m.send(out)
 	return err
 }
@@ -2527,6 +2534,9 @@ func (m *Manager) remove(id string) error {
 	m.mu.Unlock()
 	for _, b := range branches {
 		m.retire(b)
+	}
+	if m.StopPreviewsForChat != nil {
+		m.StopPreviewsForChat(id)
 	}
 	m.closeImages(top) // its images go with the folder: nothing is written there from here on
 	if err := os.RemoveAll(m.chatDir(id)); err != nil {

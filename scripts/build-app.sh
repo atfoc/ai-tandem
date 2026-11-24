@@ -26,7 +26,7 @@
 #                           Electron as Node. Outside app.asar: a native module can't load from it
 #   Resources/AppIcon.icns
 # The Windows folder holds the same parts: AI Whiteboard.exe (Electron), ai-whiteboard.exe (the server) beside it,
-# resources/{app.asar,web,remote,headless,AppIcon.ico}.
+# resources/{app.asar,web,remote,headless,preview-worker,AppIcon.ico}.
 # One version is stamped into the Go binary, the web build, CFBundleVersion and the headless writer's manifest.json; the page,
 # the server and its headless writer are one build. The version is the environment variable AIWB_VERSION when it is set and not
 # empty (a copy of the repository with no .git, as the Linux container has, can't be described: scripts/linux-build/run.sh
@@ -157,6 +157,10 @@ for f in headless.mjs manifest.json engine/engine.mjs engine/node_modules/skia-c
   [ -f "$hdir/$f" ] || { echo "the headless build has no $f; the board engine is not built or not complete" >&2; exit 1; }
 done
 
+previewdir="$root/desktop/build/preview-worker"
+echo "==> browser preview worker"
+node "$root/packages/preview-worker/build.mjs" --out "$previewdir"
+
 echo "==> app"
 cd "$root/desktop"
 [ -e node_modules/@aiwb/conn ] || npm ci # also when node_modules is older than the dependency on @aiwb/conn
@@ -169,6 +173,12 @@ built="$root/desktop/dist/$outdir"
 
 # ---- 3. the checks (Node, any host), then the Mac's own ----
 node "$root/scripts/check-build.mjs" "$built" --os "$jsos" --arch "$arch" --version "$version" --headless "$hdir" || exit 1
+resources="$built/resources"
+if [ "$jsos" = darwin ]; then resources="$built/Contents/Resources"; fi
+for f in worker.mjs origins.mjs Dockerfile seccomp.json node_modules/playwright-core/package.json; do
+  cmp -s "$previewdir/$f" "$resources/preview-worker/$f" ||
+    { echo "the browser preview worker's $f did not arrive intact in the app" >&2; exit 1; }
+done
 if [ "$jsos" = darwin ]; then
   # (the native canvas is the one file that differs from the build's copy: electron-builder signs it with the app's identity, which rewrites it)
   codesign --verify --strict "$built/Contents/Resources/headless/engine/node_modules/skia-canvas/lib/skia.node" ||

@@ -18,6 +18,7 @@ import { Text } from "../../ui/Text.tsx";
 import { useTokens } from "../../ui/theme.tsx";
 import { tid } from "../../ui/tid.ts";
 import { Guard } from "../shell/Guard.tsx";
+import { PreviewScreenshot } from "../preview/PreviewScreenshot.tsx";
 import { select } from "../shell/nav.ts";
 import { CardLink, PartView, plural } from "./Parts.tsx";
 import { StepCard } from "./StepCard.tsx";
@@ -29,7 +30,10 @@ const safeParse = (s?: string) => { try { return s ? JSON.parse(s) : {}; } catch
  *  own card, not the thread: "Couldn't show this tool call." with the cause, and the card is drawn again when its item changes. */
 export function ToolCard(p: { item: Item; chat: ChatView; live?: boolean }) {
   const phone = usePhone(); // the phone draws a step (StepCard.tsx); the wide layouts keep the card below
-  return <Guard what="this tool call" resetKey={p.item}>{phone ? <StepCard {...p} /> : <Card {...p} />}</Guard>;
+  return <Guard what="this tool call" resetKey={p.item}>
+    {phone ? <StepCard {...p} /> : <Card {...p} />}
+    {p.item.previewImage && <PreviewScreenshot chat={p.chat.id} image={p.item.previewImage} />}
+  </Guard>;
 }
 
 /** The cards the user opened, by chat, branch and call: the thread is a virtual list that lets a row go when it is far off screen, and a card

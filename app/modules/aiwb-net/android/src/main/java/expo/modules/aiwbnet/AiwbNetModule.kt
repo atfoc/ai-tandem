@@ -1,11 +1,16 @@
 package expo.modules.aiwbnet
 
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
+import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -326,6 +331,23 @@ class AiwbNetModule : Module() {
     // Android has no permission for the local network.
     AsyncFunction("localNetwork") { -> "granted" }
 
+    AsyncFunction("shareCachedPicture") { server: String, image: String, name: String, mimeType: String ->
+      require(PICTURE_SERVER.matches(server) && PICTURE_ID.matches(image) && mimeType in PICTURE_TYPES) { "Invalid cached picture" }
+      val activity = appContext.currentActivity ?: throw IllegalStateException("The application has no active window")
+      val root = File(appContext.cacheDirectory, "aiwb-pictures").canonicalFile
+      val picture = File(root, "$server/$image").canonicalFile
+      require(picture.path.startsWith(root.path + File.separator) && picture.isFile) { "The cached picture is unavailable" }
+      val safeName = name.take(128).map { if (it == '/' || it == '\\' || Character.isISOControl(it)) '_' else it }.joinToString("").ifBlank { "Browser preview" }
+      val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.FileSystemFileProvider", picture, safeName)
+      val send = Intent(Intent.ACTION_SEND).apply {
+        type = mimeType
+        putExtra(Intent.EXTRA_STREAM, uri)
+        clipData = ClipData.newUri(activity.contentResolver, safeName, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      activity.startActivity(Intent.createChooser(send, null))
+    }.runOnQueue(Queues.MAIN)
+
     Function("cancel") { request: String -> cancelRequest(request) }
 
     Function("closeSession") { session: String -> sessions.remove(session)?.end() }
@@ -344,5 +366,8 @@ class AiwbNetModule : Module() {
 
   companion object {
     private const val REMEMBERED = 256
+    private val PICTURE_SERVER = Regex("[A-Za-z0-9_-]{1,64}")
+    private val PICTURE_ID = Regex("[0-9a-f]{64}")
+    private val PICTURE_TYPES = setOf("image/png", "image/jpeg", "image/webp", "image/gif")
   }
 }

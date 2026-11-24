@@ -113,6 +113,8 @@ export interface AiwbNetModule {
   /** Ends the session and every request on it (README.md, "closeSession"). Nothing for a session that is gone. */
   closeSession(session: string): void;
   localNetwork(): Promise<LocalNetworkState>;
+  /** Android's share sheet for one picture already in the application's image cache. */
+  shareCachedPicture?(server: string, image: string, name: string, mimeType: string): Promise<void>;
   addListener<E extends AiwbNetEventName>(name: E, listener: AiwbNetEvents[E]): Subscription;
 }
 

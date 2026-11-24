@@ -320,6 +320,8 @@ export interface MCPBootstrap {
   source: MCPSource;
   /** Registered pi names of the server whose config key is "board". */
   boardToolNames: string[];
+  /** Registered tool names for the Preview MCP server. */
+  previewToolNames: string[];
   /** Aborts in-flight calls and closes every client; safe to call twice. */
   close(): void;
 }
@@ -350,7 +352,7 @@ export async function startMCP(options: StartMCPOptions): Promise<MCPBootstrap> 
   const selection = options.selection;
   if (selection.error !== undefined) options.notice(configNotice([selection.error]));
   if (selection.source === "none" || selection.raw === undefined) {
-    return { source: selection.source, boardToolNames: [], close };
+    return { source: selection.source, boardToolNames: [], previewToolNames: [], close };
   }
 
   const parsed = parseMCPConfig(selection.raw);
@@ -412,6 +414,7 @@ export async function startMCP(options: StartMCPOptions): Promise<MCPBootstrap> 
   return {
     source: selection.source,
     boardToolNames: mappings.filter((mapping) => mapping.serverKey === "board").map((mapping) => mapping.piName),
+    previewToolNames: mappings.filter((mapping) => mapping.serverKey === "preview").map((mapping) => mapping.piName),
     close,
   };
 }

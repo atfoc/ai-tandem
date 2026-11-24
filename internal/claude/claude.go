@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +25,7 @@ import (
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/boardtools"
 	"ai-whiteboard/internal/model"
+	"ai-whiteboard/internal/preview"
 )
 
 // Spawner starts Claude chat processes.
@@ -120,19 +122,21 @@ func steering(o agent.SpawnOptions) string {
 }
 
 type proc struct {
-	cmd      *exec.Cmd
-	run      *agent.Run // what s.command made cmd with; its Kill is nil on the host
-	killing  sync.Once  // the run's Kill is called once: by closeNow or at the read loop's end
-	stdin    io.WriteCloser
-	writeMu  sync.Mutex
-	events   chan agent.Event // buffered 1024
-	perms    sync.Map         // request id → can_use_tool request (pending)
-	replies  sync.Map         // request id → chan controlReply: our control requests waiting for their answer
-	stderr   *bytes.Buffer
-	s        *Spawner
-	done     chan struct{} // closed once the process has been waited for
-	closing  sync.Once     // Close does its work once
-	adopting atomic.Int32  // walks of the process tree under way for the read loop (adopt), for tests
+	cmd            *exec.Cmd
+	run            *agent.Run // what s.command made cmd with; its Kill is nil on the host
+	killing        sync.Once  // the run's Kill is called once: by closeNow or at the read loop's end
+	stdin          io.WriteCloser
+	writeMu        sync.Mutex
+	events         chan agent.Event // buffered 1024
+	inventory      atomic.Pointer[[]agent.ToolStatus]
+	previewEnabled bool
+	perms          sync.Map // request id → can_use_tool request (pending)
+	replies        sync.Map // request id → chan controlReply: our control requests waiting for their answer
+	stderr         *bytes.Buffer
+	s              *Spawner
+	done           chan struct{} // closed once the process has been waited for
+	closing        sync.Once     // Close does its work once
+	adopting       atomic.Int32  // walks of the process tree under way for the read loop (adopt), for tests
 
 	// initID is the id of the initialize request this process wrote, until its answer has been
 	// taken (only touched by the read loop after start).
@@ -193,6 +197,9 @@ func (s *Spawner) Args(o agent.SpawnOptions) []string {
 		}
 	}
 	prompt := steering(o)
+	if o.Preview {
+		prompt += "\n\n" + preview.Instructions
+	}
 	if o.BoardID != "" {
 		prompt += "\n\n" + s.Prompt
 	}
@@ -214,6 +221,11 @@ func allowedMCPTools(o agent.SpawnOptions) []string {
 			names = append(names, "mcp__board__"+t.Name)
 		}
 	}
+	if o.Preview {
+		for _, tool := range preview.Tools() {
+			names = append(names, "mcp__preview__"+tool.Name)
+		}
+	}
 	return names
 }
 
@@ -230,11 +242,16 @@ type claudeMCPServer struct {
 	Headers map[string]string `json:"headers,omitempty"`
 }
 
-func boardMCPConfig(board *agent.BoardAccess) string {
+func boardMCPConfig(board *agent.BoardAccess, includePreview bool) string {
 	cfg := claudeMCPConfig{MCPServers: map[string]claudeMCPServer{
 		"board": {Type: "http", URL: board.MCPURL, Headers: map[string]string{
 			"Authorization": "Bearer " + board.Token}},
 	}}
+	if includePreview {
+		endpoint := cfg.MCPServers["board"]
+		endpoint.URL = agent.PreviewURL(endpoint.URL)
+		cfg.MCPServers["preview"] = endpoint
+	}
 	b, err := json.Marshal(cfg)
 	if err != nil { // cannot happen with strings and a string map
 		return ""
@@ -299,7 +316,7 @@ func (s *Spawner) writeMCPConfig(o agent.SpawnOptions) error {
 	if err != nil {
 		return err
 	}
-	_, err = tmp.WriteString(boardMCPConfig(&board))
+	_, err = tmp.WriteString(boardMCPConfig(&board, o.Preview))
 	if err2 := tmp.Close(); err == nil {
 		err = err2
 	}
@@ -355,24 +372,39 @@ func (s *Spawner) start(o agent.SpawnOptions, extra ...string) (*proc, error) {
 		return nil, agent.ErrFolderMissing
 	}
 	p := &proc{
-		events:   make(chan agent.Event, 1024),
-		stderr:   &bytes.Buffer{},
-		s:        s,
-		done:     make(chan struct{}),
-		initDone: make(chan struct{}),
-		early:    make(chan struct{}),
-		streamed: map[string]bool{},
-		blocks:   map[int]string{},
-		taskTool: map[string]string{},
-		subModel: map[string]string{},
-		windows:  map[string]int{},
-		bgLive:   map[string]bool{},
-		bgKnown:  map[string]bool{},
+		previewEnabled: o.Preview,
+		events:         make(chan agent.Event, 1024),
+		stderr:         &bytes.Buffer{},
+		s:              s,
+		done:           make(chan struct{}),
+		initDone:       make(chan struct{}),
+		early:          make(chan struct{}),
+		streamed:       map[string]bool{},
+		blocks:         map[int]string{},
+		taskTool:       map[string]string{},
+		subModel:       map[string]string{},
+		windows:        map[string]int{},
+		bgLive:         map[string]bool{},
+		bgKnown:        map[string]bool{},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(runnerWaitNanos.Load()))
 	// Chats neither read nor write auto-memory. On the host: cmd.Dir = o.Cwd and the environment
 	// this one's plus that; with a Runner both are the Runner's.
-	cmd, run, err := s.command(ctx, o.Cwd, []string{"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"}, append(s.Args(o), extra...)...)
+	args := s.Args(o)
+	if o.Preview {
+		root := s.AppRoot
+		if s.MCPDir != "" {
+			root = filepath.Dir(s.MCPDir)
+		}
+		if root != "" {
+			if plugin, err := preview.MaterializeClaudePlugin(root); err == nil {
+				args = append(args, "--plugin-dir", plugin)
+			} else {
+				log.Printf("Claude Preview skills: %v", err)
+			}
+		}
+	}
+	cmd, run, err := s.command(ctx, o.Cwd, []string{"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1"}, append(args, extra...)...)
 	cancel() // it bounds the Runner's preparation only, not the process
 	if err != nil {
 		return nil, err

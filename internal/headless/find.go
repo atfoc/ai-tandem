@@ -162,6 +162,11 @@ func findRuntime(node string, l lookups) (Runtime, error) {
 	return Runtime{Path: p, Source: "path"}, nil
 }
 
+// FindRuntime finds Node or the packaged app's Electron runtime for a server worker.
+func FindRuntime(node string) (Runtime, error) {
+	return findRuntime(node, systemLookups())
+}
+
 func unwrapPathErr(err error) error {
 	if pe, ok := err.(*exec.Error); ok {
 		return pe.Err

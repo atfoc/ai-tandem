@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"ai-whiteboard/internal/agent"
+	"ai-whiteboard/internal/preview"
 )
 
 // Spawner starts pi chat processes.
@@ -204,10 +205,16 @@ func (s *Spawner) start(o agent.SpawnOptions, fork *forkStart) (*proc, error) {
 	if err := os.MkdirAll(sessionDir, 0o700); err != nil {
 		return fail(err)
 	}
-	appendPrompt := ""
-	if o.BoardID != "" && s.Prompt != "" {
+	appendPrompt, prompt := "", ""
+	if o.BoardID != "" {
+		prompt = s.Prompt
+	}
+	if o.Preview {
+		prompt = strings.TrimSpace(prompt + "\n\n" + preview.Instructions)
+	}
+	if prompt != "" {
 		appendPrompt = filepath.Join(sessionDir, "append-prompt.md")
-		if err := os.WriteFile(appendPrompt, []byte(s.Prompt), 0o600); err != nil {
+		if err := os.WriteFile(appendPrompt, []byte(prompt), 0o600); err != nil {
 			return fail(err)
 		}
 	}

@@ -31,6 +31,7 @@ import { archiveChat, deleteChat, unarchiveChat } from "../sidebar/actions.ts";
 import { subline } from "../composer/model.ts";
 import { contextOf, ringOf } from "../usage/meter.ts";
 import { openUsage } from "../usage/open.ts";
+import { openPreview } from "../preview/selection.ts";
 import { agentColours } from "./colour.ts";
 import { closeChatInfo, useChatInfoOpen } from "./chatinfo.ts";
 import { useWhere } from "./hooks.ts";
@@ -116,6 +117,8 @@ function Info({ chat }: { chat: string }) {
         </CellGroup>
 
         <CellGroup>
+          {!real.archived && !isLegacy(real) && <Cell testID={T3_INFO_TID.row} data={{ row: "preview" }} label="Browser Preview"
+            onPress={then(() => openPreview(chat))} />}
           <Cell testID={T3_INFO_TID.row} data={{ row: "context" }} label="Context" value={contextValue(used)} onPress={then(() => openUsage(chat))}
             leading={(
               <Svg width={18} height={18} viewBox="0 0 18 18">

@@ -15,6 +15,7 @@ const MAX_BODY = 2 * MiB; // a JSON body
 const MAX_SCENE = 128 * MiB; // PUT /api/boards/{id}/scene
 const MAX_IMAGE = 5 * MiB; // POST /api/chats/{id}/images
 const MAX_ANSWER = 160 * MiB;
+const MAX_FRAME_ANSWER = 2 * MiB;
 
 // The routes a call may name: every row of routes.json but the stream.
 const CALLABLE = ROUTES.filter((r) => r !== 'GET /api/events').map((raw) => {
@@ -24,7 +25,7 @@ const CALLABLE = ROUTES.filter((r) => r !== 'GET /api/events').map((raw) => {
 
 const START = new Set([
   'POST /api/chats/{id}/messages', 'POST /api/chats/{id}/fork', 'POST /api/chats/{id}/open',
-  'GET /api/chats/{id}/context', 'POST /api/groups/{id}/archive',
+  'GET /api/chats/{id}/context', 'POST /api/groups/{id}/archive', 'POST /api/chats/{id}/preview',
 ]);
 const SCENE = new Set(['GET /api/boards/{id}/scene', 'PUT /api/boards/{id}/scene']);
 // The calls that stop a reading: they have their own limit, and a server that is not connected has nothing to stop.
@@ -147,7 +148,7 @@ async function call(mgr, req) {
   try {
     res = await link.session.fetch({
       method, path, headers, body: body ? body.data : null, limitMs: limitFor(mgr.timing, raw, path),
-      maxBytes: MAX_ANSWER, signal,
+      maxBytes: raw === 'GET /api/chats/{id}/preview/frame' ? MAX_FRAME_ANSWER : MAX_ANSWER, signal,
     });
   } catch (err) {
     if (isAbort(err)) throw err;

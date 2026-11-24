@@ -27,6 +27,7 @@ import { tid } from "../../ui/tid.ts";
 import { usePointer } from "../../ui/usePointer";
 import { webStyle } from "../../ui/webstyle.ts";
 import { reportError } from "../shell/nav.ts";
+import { PreviewButton } from "../preview/PreviewHosts.tsx";
 import { agentColours } from "./colour.ts";
 import { useNow } from "../subagents/hooks.ts";
 import { tildify, useWhere } from "./hooks.ts";
@@ -121,6 +122,7 @@ function WideHeader({ chatId }: { chatId: string }) {
         </Text>
         </View>
       </View>
+      {!c.archived && !isLegacy(c) && <PreviewButton chat={chatId} />}
       <parts.HeaderTail chat={chatId} />
       {c.board && <IconButton {...tid("chat-hide")} title="Hide chat (⌘J)" onPress={() => setState({ panel: false })}>{(color) => <Text size={16} style={{ color }}>×</Text>}</IconButton>}
     </View>

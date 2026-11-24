@@ -16,6 +16,7 @@ import (
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/boardtools"
 	"ai-whiteboard/internal/model"
+	"ai-whiteboard/internal/preview"
 	"ai-whiteboard/internal/version"
 )
 
@@ -288,14 +289,15 @@ func mcpServers(o agent.SpawnOptions) []any {
 	if o.MCP == nil || o.MCP.MCPURL == "" {
 		return []any{}
 	}
-	return []any{map[string]any{
-		"type": "http",
-		"name": "board",
-		"url":  o.MCP.MCPURL,
-		"headers": []any{
-			map[string]any{"name": "Authorization", "value": "Bearer " + o.MCP.Token},
-		},
-	}}
+	server := func(name, endpoint string) any {
+		return map[string]any{"type": "http", "name": name, "url": endpoint,
+			"headers": []any{map[string]any{"name": "Authorization", "value": "Bearer " + o.MCP.Token}}}
+	}
+	result := []any{server("board", o.MCP.MCPURL)}
+	if o.Preview {
+		result = append(result, server("preview", agent.PreviewURL(o.MCP.MCPURL)))
+	}
+	return result
 }
 
 // Send runs one user turn; it waits for the handshake.
@@ -822,6 +824,13 @@ func (p *proc) boardMCPCall(tc toolCall) (string, json.RawMessage, bool) {
 	return in.ToolName, args, true
 }
 
+func (p *proc) previewMCPCall(tc toolCall) (mcpCallInput, bool) {
+	var in mcpCallInput
+	ok := p.o.Preview && p.o.MCP != nil && present(tc.RawInput) && json.Unmarshal(tc.RawInput, &in) == nil &&
+		in.ProviderIdentifier == "preview" && preview.ToolAction(in.ToolName) != ""
+	return in, ok
+}
+
 // normalizeTool maps a Cursor tool call to the tool name and input the chat shows, so that a
 // board MCP call gets the same card as Claude's and pi's board tools and a shell command Claude's
 // Bash card.
@@ -833,6 +842,9 @@ func (p *proc) normalizeTool(tc toolCall) (string, json.RawMessage) {
 	if p.o.MCP != nil {
 		if tool, args, ok := p.boardMCPCall(tc); ok {
 			return "mcp__board__" + tool, args
+		}
+		if in, ok := p.previewMCPCall(tc); ok {
+			return "mcp__preview__" + in.ToolName, in.Args
 		}
 	}
 	path := ""
@@ -983,6 +995,10 @@ func (p *proc) onRequest(id json.RawMessage, method string, params json.RawMessa
 			p.conn.Reply(id, selected(allow), nil)
 			return
 		}
+	}
+	if _, ok := p.previewMCPCall(tc); ok && allowOnce != "" {
+		p.conn.Reply(id, selected(allowOnce), nil)
+		return
 	}
 	if agent.TouchesAppDir(params, p.s.AppRoot, p.s.Home) {
 		p.conn.Reply(id, selected(reject), nil)

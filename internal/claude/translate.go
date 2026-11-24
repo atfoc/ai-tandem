@@ -73,6 +73,9 @@ func (p *proc) translate1(m map[string]any) []agent.Event {
 			return nil // the change event comes from translate
 		case "init":
 			p.model = str(m["model"])
+			if p.previewEnabled {
+				p.captureToolInventory(m)
+			}
 			return nil
 		}
 	}

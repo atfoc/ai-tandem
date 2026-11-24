@@ -160,8 +160,9 @@ type imageEntry struct {
 	Size int64  `json:"size"`
 	// Sent is set when a message that holds the image enters a thread of the chat, and never
 	// taken back: from then on the image stays until the chat is deleted.
-	Sent bool      `json:"sent,omitempty"`
-	Used time.Time `json:"used"` // the last use, which the cleanup counts from
+	Sent    bool      `json:"sent,omitempty"`
+	Preview bool      `json:"preview,omitempty"`
+	Used    time.Time `json:"used"` // the last use, which the cleanup counts from
 }
 
 // imageIndex is index.json of an image store.
@@ -407,6 +408,15 @@ func (m *Manager) ImageUploadable(id string) error {
 // images that were never sent, counted after the cleanup has run (sweepImages). An upload that
 // is refused leaves nothing in the store.
 func (m *Manager) UploadImage(id, name, stated string, data []byte) (model.Image, error) {
+	return m.storeImage(id, name, stated, data, false)
+}
+
+// SavePreviewImage stores an already captured image as permanent chat evidence.
+func (m *Manager) SavePreviewImage(id, name, stated string, data []byte) (model.Image, error) {
+	return m.storeImage(id, name, stated, data, true)
+}
+
+func (m *Manager) storeImage(id, name, stated string, data []byte, captured bool) (model.Image, error) {
 	none := model.Image{}
 	top, err := m.uploadable(id)
 	if err != nil {
@@ -440,12 +450,32 @@ func (m *Manager) UploadImage(id, name, stated string, data []byte) (model.Image
 			e = nil // its file is gone: the upload brings it back
 		}
 	}
+	if captured && (e == nil || !e.Sent) {
+		count, size := 0, int64(len(data))
+		for _, existing := range s.idx {
+			if existing.Preview {
+				count++
+				size += existing.Size
+			}
+		}
+		if count >= 200 || size > 200<<20 {
+			return none, imageErr{ErrImageCap, "this chat reached its saved Browser Preview screenshot limit"}
+		}
+	}
 	if e != nil {
 		e.Used = now // before the cleanup: an upload is a use
 	}
 	m.sweepImages(top, id, now)
 	if e != nil {
-		return img, m.saveImages(top, id)
+		previous := *e
+		if captured && !e.Sent {
+			e.Sent, e.Preview = true, true
+		}
+		if err := m.saveImages(top, id); err != nil {
+			*e = previous
+			return none, err
+		}
+		return img, nil
 	}
 	unsent := 0
 	for other, x := range s.idx {
@@ -453,7 +483,7 @@ func (m *Manager) UploadImage(id, name, stated string, data []byte) (model.Image
 			unsent++
 		}
 	}
-	if unsent >= model.ImagesUnsentPerChat {
+	if !captured && unsent >= model.ImagesUnsentPerChat {
 		if err := m.saveImages(top, id); err != nil {
 			log.Printf("chats: images of %s: %v", id, err)
 		}
@@ -466,7 +496,7 @@ func (m *Manager) UploadImage(id, name, stated string, data []byte) (model.Image
 		return none, err
 	}
 	was := s.idx[img.ID] // an entry whose file was gone
-	s.idx[img.ID] = &imageEntry{Type: typ, Size: img.Size, Sent: was != nil && was.Sent, Used: now}
+	s.idx[img.ID] = &imageEntry{Type: typ, Size: img.Size, Sent: captured || (was != nil && was.Sent), Preview: captured || (was != nil && was.Preview), Used: now}
 	if err := m.saveImages(top, id); err != nil {
 		if was == nil {
 			delete(s.idx, img.ID)
@@ -757,6 +787,9 @@ func (m *Manager) forkImages(top *Chat, chat string, c *Chat, fork string, items
 		if it.Kind == "user" {
 			add(it.Images, true)
 		}
+		if it.PreviewImage != nil {
+			add([]model.Image{*it.PreviewImage}, true)
+		}
 	}
 	if draft != nil {
 		add(draft.Images, false)
@@ -793,7 +826,7 @@ func (m *Manager) forkImages(top *Chat, chat string, c *Chat, fork string, items
 				return err
 			}
 		}
-		idx[id] = &imageEntry{Type: e.Type, Size: e.Size, Sent: sent[id], Used: now}
+		idx[id] = &imageEntry{Type: e.Type, Size: e.Size, Sent: sent[id], Preview: e.Preview && sent[id], Used: now}
 	}
 	if len(idx) == 0 {
 		return nil

@@ -26,13 +26,15 @@ import (
 	"ai-whiteboard/internal/container"
 	"ai-whiteboard/internal/editorbridge"
 	"ai-whiteboard/internal/model"
+	"ai-whiteboard/internal/preview"
 	"ai-whiteboard/internal/usable"
 )
 
 type Server struct {
-	App    *app.App
-	Relay  *boardapi.Relay
-	Bridge *editorbridge.Bridge
+	App     *app.App
+	Relay   *boardapi.Relay
+	Bridge  *editorbridge.Bridge
+	Preview *preview.Manager
 
 	// MCP listener identity for the control socket's /status. MCPPort/MCPURL are zero when this
 	// server has no MCP listener; MCPUp reports whether it is serving (nil = down).
@@ -365,6 +367,9 @@ func expandDir(p string) (string, error) {
 func (s *Server) MCPHandler(mcpPort int) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /mcp", s.Relay.ServeFixedMCP)
+	if s.Preview != nil {
+		mux.HandleFunc("POST /mcp/preview", s.previewMCP)
+	}
 	return guard(mcpPort, mux)
 }
 
@@ -373,6 +378,8 @@ func (s *Server) MCPHandler(mcpPort int) http.Handler {
 func (s *Server) routes() *routeMux {
 	mux := newRouteMux()
 	a := s.App
+
+	s.previewRoutes(mux)
 
 	// ---- client and events ----
 	mux.HandleFunc("GET /api/hello", func(w http.ResponseWriter, r *http.Request) {

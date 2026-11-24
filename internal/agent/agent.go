@@ -25,6 +25,7 @@ type SpawnOptions struct {
 	Model     string // the model id from the agent's catalog (Claude: the id passed to --model)
 	Effort    string
 	MCP       *BoardAccess // URL+token; set whenever the process should speak MCP (plain chats included)
+	Preview   bool         // register the optional Tandem Preview MCP server
 	BoardID   string       // non-empty → board extras on (whiteboard prompt, board-tool allow/auto-approve)
 	Subagent  bool         // app-spawned child (a subagent of ChatID's chat)
 	// NoSpawn: the process has no spawn family (spawn_subagent, stop_subagent,

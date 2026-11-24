@@ -517,6 +517,7 @@ func (m *Manager) subSpawnOptions(c *Chat, sid string, leaf bool, kind model.Age
 		ChatID:   c.meta.ID + "/subagents/" + sid,
 		Resume:   resume,
 		Cwd:      c.meta.Cwd,
+		Preview:  m.Preview && c.meta.Cwd != "",
 		Model:    modelID,
 		Effort:   m.effortFor(kind, modelID, effort),
 		MCP:      &agent.BoardAccess{MCPURL: m.MCPURL, Token: m.issueExtraToken(c, sid, subLevel(c, sid), kind, modelID, effort)},
@@ -547,7 +548,20 @@ func (m *Manager) finishAppSub(chatID, sid string, status model.SubStatus, errTe
 	m.finalizeAppSub(c, s, status, errText, why, &out, &aft)
 	meta := s.meta
 	out.emitCounts(c)
+	branch := callerBranch(c)
+	chat := c.meta.ID
+	if c.top != nil {
+		chat = ""
+	}
 	c.mu.Unlock()
+	if m.StopPreviewForWorker != nil && meta.Status != model.SubRunning {
+		if chat == "" {
+			c.top.mu.Lock()
+			chat = c.top.meta.ID
+			c.top.mu.Unlock()
+		}
+		m.StopPreviewForWorker(chat, branch, sid)
+	}
 	m.send(out)
 	m.finish(c, &aft)
 	return meta

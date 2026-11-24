@@ -11,6 +11,7 @@
 #   headless/          the headless writer for the target (packages/headless): headless.mjs, manifest.json and
 #                      engine/ with the native canvas for the target; the server finds it next to its binary and
 #                      runs it with Node 22 or later, so boards can be edited with no window open
+#   preview-worker/    the browser worker and its pinned Playwright library, plus Docker build files
 # The server serves no page, so the folder holds none and its making needs no build of the web
 # client. One version is stamped into the Go binary and into headless/manifest.json, as scripts/build-app.sh does: the
 # environment variable AIWB_VERSION when it is set and not empty, else `git describe --tags --always --dirty`, else `dev`. The headless writer's native canvas is fetched from its npm package
@@ -48,6 +49,9 @@ node "$root/packages/headless/build.mjs" --os "$jsos" --arch "$jsarch" --version
 for f in headless.mjs manifest.json engine/engine.mjs engine/node_modules/skia-canvas/lib/skia.node; do
   [ -f "$out/headless/$f" ] || { echo "the headless build has no $f; the board engine is not built or not complete" >&2; rm -rf "$out"; exit 1; }
 done
+
+echo "==> browser preview worker"
+node "$root/packages/preview-worker/build.mjs" --out "$out/preview-worker" || { rm -rf "$out"; exit 1; }
 
 echo "==> server for $os/$arch ($version)"
 CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -C "$root" -trimpath -buildvcs=false \

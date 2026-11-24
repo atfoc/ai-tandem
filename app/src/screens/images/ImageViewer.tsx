@@ -38,13 +38,14 @@ export type ImageViewerProps = {
   images: readonly ShownPicture[]; at: number; onAt: (at: number) => void; onClose: () => void;
   /** Whose message the images came with (the line under the name). */
   from?: Sender;
+  caption?: string;
   /** "Ask about it": puts the image at `at` into the chat's composer. Without it the action is not in the row. */
   onAsk?: (at: number) => void;
   /** Why the chat takes no "Ask about it" now; the action stays, off, with this as its label's second line. "" when it takes it. */
   askOff?: string;
 };
 
-export function ImageViewer({ images, at, onAt, onClose, from = "you", onAsk, askOff = "" }: ImageViewerProps) {
+export function ImageViewer({ images, at, onAt, onClose, from = "you", caption, onAsk, askOff = "" }: ImageViewerProps) {
   const insets = useContext(SafeAreaInsetsContext);
   const onRequestClose = useOverlayClose(true, onClose);
   const image = images[at], count = images.length;
@@ -123,7 +124,7 @@ export function ImageViewer({ images, at, onAt, onClose, from = "you", onAsk, as
           <View style={[styles.bar, { paddingTop: top }]}>
             <View pointerEvents="none" style={styles.titles}>
               <RNText {...tid("image-large-name")} numberOfLines={1} ellipsizeMode="middle" style={styles.name}>{image.name}</RNText>
-              <RNText {...tid(IMAGE_TID.sub)} numberOfLines={1} style={styles.sub}>{viewerSub(at, count, from)}</RNText>
+              <RNText {...tid(IMAGE_TID.sub)} numberOfLines={1} style={styles.sub}>{caption || viewerSub(at, count, from)}</RNText>
             </View>
             <Close onPress={onClose} top={top} />
           </View>

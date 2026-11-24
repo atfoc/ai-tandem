@@ -69,6 +69,47 @@ agent. Each account runs in a Docker container of its own and sees only the fold
 so a chat on an account works in one of those folders; the computer's own `~/.claude` is never
 mounted.
 
+### Test a web app with Browser Preview
+
+Open **Preview** from the project chat header, or from **Chat info** on a phone. Pick a named
+server from the workspace’s `.claude/launch.json`, enter a launch command, or attach to an app
+that is already running. Preview shows the command or origin when it needs your approval.
+
+Ask Claude Code, Codex, Cursor, or pi to navigate, interact, inspect the DOM and console, and
+capture evidence. The **Phone** preset uses a 375 × 812 CSS viewport, touch input, and device
+pixel ratio 3. Agent screenshots appear on the screenshot tool card. In the live preview, use
+**Take control** to interact with the same page, then release control so the agent can continue.
+The **Tools** view shows connection and runtime status, including reasons a browser check is blocked.
+
+Claude Code also gets `/tandem-preview:run` and `/tandem-preview:verify`. In other agents, ask for
+the same workflow or call the Preview MCP tools in a project skill. Explicit verification can
+run at any time. Set `autoVerify` to `true` in the launch file to request a browser check after web
+edits when the agent can verify the change.
+
+For example, this configuration starts `npm run dev` from `apps/web`.
+
+```json
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5173"],
+      "cwd": "apps/web",
+      "port": 5173,
+      "autoPort": true
+    }
+  ]
+}
+```
+
+The browser runs on the chat’s Tandem server. Open **Install Chromium** in Preview to prepare the
+managed browser, or use a compatible Chrome, Chromium, or Edge installation on that server.
+The desktop bundle supplies the worker runtime. Standalone servers need a supported Node runtime.
+Docker-backed Claude accounts use a separate browser container that can reach the app on the
+account’s loopback interface. A preview on a remote server can be viewed from desktop or mobile.
+
 ### Talk to your chats
 
 With your own [ElevenLabs](https://elevenlabs.io) key, you can speak to the app and have it speak back. The key is yours, is

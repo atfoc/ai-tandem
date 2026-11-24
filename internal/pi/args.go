@@ -64,7 +64,7 @@ func (s *Spawner) sessionArgs(o agent.SpawnOptions, sessionDir, appendPromptFile
 	if o.Effort != "" {
 		args = append(args, "--thinking", o.Effort)
 	}
-	if o.BoardID != "" && s.Prompt != "" && appendPromptFile != "" {
+	if appendPromptFile != "" && (o.Preview || (o.BoardID != "" && s.Prompt != "")) {
 		args = append(args, "--append-system-prompt", appendPromptFile)
 	}
 	if isDeepSeekFlash(o.Model) {
@@ -124,7 +124,7 @@ type mcpServerConfig struct {
 // process's token in the Authorization header. It returns "" when MCP is unset or has no URL. extra is the
 // test-only non-board server seam (see Spawner.mcpConfigExtra); it can never replace the app-owned
 // "board" key.
-func boardMCPConfig(mcp *agent.BoardAccess, extra map[string]mcpServerConfig) string {
+func boardMCPConfig(mcp *agent.BoardAccess, extra map[string]mcpServerConfig, includePreview bool) string {
 	if mcp == nil || mcp.MCPURL == "" {
 		return ""
 	}
@@ -137,6 +137,11 @@ func boardMCPConfig(mcp *agent.BoardAccess, extra map[string]mcpServerConfig) st
 			continue
 		}
 		servers[key] = spec
+	}
+	if includePreview {
+		endpoint := servers["board"]
+		endpoint.URL = agent.PreviewURL(endpoint.URL)
+		servers["preview"] = endpoint
 	}
 	raw, err := json.Marshal(mcpConfig{MCPServers: servers})
 	if err != nil { // cannot happen with the string fields this config holds
@@ -163,7 +168,7 @@ func (s *Spawner) mcpConfigPath(o agent.SpawnOptions) string {
 // process of the same chat that is reading it sees the old file or the new one, never half of
 // one. Nothing removes it but the removal of the chat's folder.
 func (s *Spawner) writeMCPConfig(o agent.SpawnOptions) (bool, error) {
-	cfg := boardMCPConfig(o.MCP, s.mcpConfigExtra)
+	cfg := boardMCPConfig(o.MCP, s.mcpConfigExtra, o.Preview)
 	if cfg == "" {
 		return false, nil
 	}

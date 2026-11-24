@@ -96,6 +96,9 @@ func subWorks(s *sub, a model.AgentKind) bool {
 // has passed its chat: a message that comes meanwhile starts one while the account can be used
 // (accountGate).
 func (m *Manager) StopKind(a model.AgentKind) {
+	if m.StopPreviewsForAgent != nil {
+		m.StopPreviewsForAgent(a)
+	}
 	var ended []agent.Agent
 	for _, c := range m.all() {
 		ended = append(ended, m.stopKindOf(c, a)...)

@@ -16,6 +16,7 @@ import (
 
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/model"
+	"ai-whiteboard/internal/preview"
 	"ai-whiteboard/internal/store"
 )
 
@@ -198,6 +199,13 @@ func (t *Transcript) AddNote(tone, text string) []Update {
 	return []Update{u}
 }
 
+// AddPreviewCapture records a screenshot that a user captured from the browser pane.
+func (t *Transcript) AddPreviewCapture(image model.Image) []Update {
+	u := t.push(model.Item{Kind: "note", Tone: "muted", Text: "Browser preview screenshot", PreviewImage: &image})
+	t.dirty[u.Index] = true
+	return []Update{u}
+}
+
 // AddSubResult adds the row of subagent sid's result, carried to the agent by the app. A subagent
 // has one row, ever: a second call for the same sid adds nothing. The status is left alone.
 func (t *Transcript) AddSubResult(sid string) []Update {
@@ -293,6 +301,9 @@ func (t *Transcript) Apply(ev agent.Event) []Update {
 		res := ev.Result
 		it.Result = &res
 		it.IsError = ev.IsError
+		if !ev.IsError {
+			it.PreviewImage = preview.Artifact(it.Name, res)
+		}
 		t.dirty[i] = true
 		return []Update{t.set(i, it)}
 

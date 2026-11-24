@@ -1,0 +1,18 @@
+{
+  "name": "@aiwb/preview-worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The isolated browser for AI Whiteboard previews",
+  "scripts": {
+    "test": "node --test 'test/*.test.mjs'",
+    "check": "node --check worker.mjs && node --check origins.mjs",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "1.63.0"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}

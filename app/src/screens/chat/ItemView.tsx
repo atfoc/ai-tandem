@@ -18,6 +18,7 @@ import { tid } from "../../ui/tid.ts";
 import { useHovered } from "../../ui/useHovered";
 import { usePhone } from "../../ui/useLayout.ts";
 import { Markdown } from "../markdown/index.ts";
+import { PreviewScreenshot } from "../preview/PreviewScreenshot.tsx";
 import { Caret } from "./Dots.tsx";
 import { alpha } from "./colour.ts";
 import { useWhere } from "./hooks.ts";
@@ -59,7 +60,10 @@ export const ItemView = memo(function ItemView({ item, chat, branch, sub, index,
     }
     case "tool": return isSubagentTool(item) ? <parts.SubagentRow item={item} chat={chat} within={sub} /> : <parts.ToolCard item={item} chat={chat} live={live} />;
     case "perm": return <parts.PermCard item={item} chat={chat} branch={branch} closed={readOnly} />;
-    case "note": return item.text ? <Text {...tid("note", { tone: item.tone ?? "muted" })} size={phone ? TYPE.secondary : 12} tone={item.tone === "error" ? "danger" : "muted"} style={styles.note}>{item.text}</Text> : null;
+    case "note": return <>
+      {!!item.text && <Text {...tid("note", { tone: item.tone ?? "muted" })} size={phone ? TYPE.secondary : 12} tone={item.tone === "error" ? "danger" : "muted"} style={styles.note}>{item.text}</Text>}
+      {item.previewImage && <PreviewScreenshot chat={chat.id} image={item.previewImage} />}
+    </>;
     case "subresult": return <parts.SubResultRow item={item} chat={chat} />;
     case "end": return null; // the mark after a turn: never drawn
   }

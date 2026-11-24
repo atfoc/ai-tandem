@@ -27,6 +27,7 @@ import { StepSub } from "../tools/StepCard.tsx";
 import { agentColours } from "../chat/colour.ts";
 import { Markdown } from "../markdown/index.ts";
 import { NavBack } from "../shell/BackButton.tsx";
+import { PreviewButton } from "../preview/PreviewHosts.tsx";
 import { T2_TID } from "../tools/ids.ts";
 import { useNow, useSubThread } from "./hooks.ts";
 import { foldedWaiting } from "./fold.ts";
@@ -79,6 +80,7 @@ export function SubScreen({ chat, sa, call, subs, branch, readOnly, onOpen }: {
   return (
     <View {...tid(T2_TID.subScreen, { sub: sa.id, status: sa.status })} style={styles.fill}>
       <ContentBar back={<NavBack />} title={sa.description || "Subagent"} sub={sub.text} subTone={sub.tone} titleTestID="sub-screen-title" subTestID="sub-screen-sub"
+        actions={running && !readOnly ? <PreviewButton chat={chat.id} branch={branch} sid={sa.id} /> : undefined}
         leading={<View style={[styles.glyph, { backgroundColor: a.soft }]}><AgentGlyph agent={sa.kind ?? chat.agent} size={14} /></View>} />
       <View {...tid("sub-drawer-body")} style={styles.body}>
         {/* a subagent at work follows the end of its thread; one that ended opens at its top; another subagent starts over */}

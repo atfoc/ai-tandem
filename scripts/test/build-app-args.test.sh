@@ -33,6 +33,11 @@ cat >"$stubs/node" <<'STUB'
 if [ "$1" = -p ] && [ "$2" = process.arch ]; then echo "${FAKE_NODE_ARCH:-$FAKE_ARCH}"; exit 0; fi
 echo "node $*" >>"$FAKE_LOG"
 case "$1" in
+  */preview-worker/build.mjs)
+    while [ $# -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done
+    mkdir -p "$out/node_modules/playwright-core"
+    for f in worker.mjs origins.mjs Dockerfile seccomp.json node_modules/playwright-core/package.json; do : >"$out/$f"; done
+    ;;
   */build.mjs)
     while [ $# -gt 0 ]; do [ "$1" = --out ] && out="$2"; shift; done
     mkdir -p "$out/engine/node_modules/skia-canvas/lib"
@@ -62,6 +67,12 @@ case "$*" in
   *) exit 1 ;;
 esac
 mkdir -p "$d" && echo built >"$d/marker"
+case "$d" in
+  *.app) resources="$d/Contents/Resources" ;;
+  *) resources="$d/resources" ;;
+esac
+mkdir -p "$resources"
+cp -R build/preview-worker "$resources/preview-worker"
 STUB
 cat >"$stubs/codesign" <<'STUB'
 #!/bin/bash
@@ -158,6 +169,7 @@ built() {
   check "$name: placed" [ -f "$root/bin/$place/marker" ]
   check "$name: server for the target, no cgo" contains "$(logtext)" "go CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch "
   check "$name: headless for the target" contains "$(logtext)" "--os $jsos --arch $jsarch --version vtest"
+  check "$name: preview worker built" contains "$(logtext)" "packages/preview-worker/build.mjs --out"
   check "$name: electron-builder" contains "$(logtext)" "npx electron-builder $eb -c.buildVersion=vtest"
   check "$name: checks run for the target" contains "$(logtext)" "check-build.mjs $root/desktop/dist/"
   check "$name: checks name the target" contains "$(logtext)" "--os $jsos --arch $jsarch --version vtest"

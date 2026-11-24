@@ -57,6 +57,7 @@ import (
 	"ai-whiteboard/internal/model"
 	"ai-whiteboard/internal/pi"
 	"ai-whiteboard/internal/pibridge"
+	"ai-whiteboard/internal/preview"
 	"ai-whiteboard/internal/prompts"
 	"ai-whiteboard/internal/server"
 	"ai-whiteboard/internal/store"
@@ -244,8 +245,8 @@ func serve(o options) {
 		accounts = aliaschats.Accounts(svc)
 	}
 	cm = chats.New(chats.Deps{Store: st, Bridge: br, Boards: bs, DefaultCwd: o.cwd, Agents: agents,
-		Accounts: accounts,
-		MCPURL:   boardapi.Endpoint(mcpBoundPort), ImageWait: waits.images, RetryFirst: waits.retry,
+		Accounts: accounts, Preview: true,
+		MCPURL: boardapi.Endpoint(mcpBoundPort), ImageWait: waits.images, RetryFirst: waits.retry,
 		Namers: map[model.AgentKind]chats.Namer{
 			model.Claude: chats.ClaudeNamer{Bin: o.claudeBin},
 			model.Cursor: chats.ClaudeNamer{Bin: o.claudeBin},
@@ -325,6 +326,24 @@ func serve(o options) {
 	srv := &server.Server{App: a, Relay: relay, Bridge: br,
 		Usage:   map[model.AgentKind]server.UsageCheck{},
 		MCPPort: mcpBoundPort, MCPURL: boardapi.Endpoint(mcpBoundPort), MCPUp: mcpUp.Load}
+	previewOptions := preview.Options{WorkerDir: os.Getenv("AIWB_PREVIEW_WORKER_DIR"), Node: os.Getenv("AIWB_PREVIEW_NODE"), Docker: o.dockerBin,
+		BlockedPorts: []int{port, mcpBoundPort}, Check: srv.PreviewScopeActive, SaveImage: cm.SavePreviewImage}
+	if svc != nil {
+		previewOptions.Runner = svc.RunnerFor
+		previewOptions.Prepare = svc.Prepare
+		previewOptions.Container = func(kind model.AgentKind) string {
+			id, ok := model.AliasID(kind)
+			if !ok {
+				return ""
+			}
+			return container.Name(id)
+		}
+	}
+	srv.Preview = preview.New(previewOptions)
+	cm.StopPreviewsForChat = srv.Preview.CancelChat
+	cm.StopPreviewsForAgent = srv.Preview.CancelKind
+	cm.StopPreviewForWorker = srv.Preview.CancelWorker
+	defer srv.Preview.Close()
 	for kind, cache := range usageCaches {
 		srv.Usage[kind] = cache.Get
 	}
@@ -371,7 +390,8 @@ func serve(o options) {
 	go onSignal(stopAsked, func() {
 		br.StopAndFlush(2 * time.Second) // the clients write pending board changes, the headless writer's too
 		hm.Close()                       // then it ends
-		cm.Shutdown()                    // history written; agents end; no process starts any more
+		srv.Preview.Close()
+		cm.Shutdown() // history written; agents end; no process starts any more
 		if svc != nil {
 			svc.Shutdown() // the accounts' logins end, and their runs still live are killed in their containers
 		}

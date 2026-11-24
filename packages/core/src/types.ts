@@ -302,6 +302,7 @@ export type Item = {
   context?: string;
   references?: Reference[]; // user
   images?: ChatImage[];     // user: the images the message carries
+  previewImage?: ChatImage; // tool: a stored Browser Preview screenshot
   done?: boolean;
   toolId?: string;
   name?: string;

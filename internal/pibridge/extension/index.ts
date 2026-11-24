@@ -195,9 +195,9 @@ export default function boardToolsExtension(pi: ExtensionAPI): void {
     });
     activeMCP = bootstrap;
     if (bridgePresent) {
-      // The permission gate auto-allows app-sourced board MCP tools (plan R4);
+      // The permission gate auto-allows app-sourced board and Preview MCP tools (plan R4);
       // a flag-sourced board-key server stays gated.
-      boardMCPNames = bootstrap.boardToolNames;
+      boardMCPNames = [...bootstrap.boardToolNames, ...bootstrap.previewToolNames];
       boardMCPAppSourced = appSourced(bootstrap.source);
     }
   });
@@ -219,7 +219,7 @@ export default function boardToolsExtension(pi: ExtensionAPI): void {
   // (spawn_subagent / stop_subagent) replaces it.
 
   // Permission gate: exactly one rule (plan R4). The auto-allowed set is the
-  // app-sourced mcp__board__* names (the native raw board tools were removed in
+  // app-sourced board and Preview tool names (the native raw board tools were removed in
   // the Phase 4 switchover); `subagent` is always allowed by the gate. Every
   // other tool sends one ask frame and blocks until the app decides (fail-safe
   // timeout/deny in permissions.ts).

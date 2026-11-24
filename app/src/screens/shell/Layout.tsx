@@ -10,6 +10,7 @@ import { useStore } from "../../state/useStore.ts";
 import type { Layout } from "../../ui/breakpoints.ts";
 import { useTheme } from "../../ui/theme.tsx";
 import { tid } from "../../ui/tid.ts";
+import { PreviewDock, usePreviewDockWidth } from "../preview/PreviewHosts.tsx";
 import { BoardBar } from "./BoardBar.tsx";
 import { Guard } from "./Guard.tsx";
 import { HomeOrWait } from "./Home.tsx";
@@ -31,10 +32,12 @@ export function WideLayout({ layout }: { layout: Exclude<Layout, "phone"> }) {
   const chats = useStore((s) => s.chats); // (the sidebar's fence draws it again when the lists change)
   // the composer is one per branch: on another branch it goes away with its draft saved, and a new one opens with that branch's
   const viewed = useStore((s) => (view.kind !== "home" && view.chat ? viewedBranch(s, view.chat) : "main"));
+  const previewWidth = usePreviewDockWidth();
 
-  const overlay = sideOverlays(layout, width);
+  const available = width - previewWidth;
+  const overlay = sideOverlays(previewWidth ? "tablet" : layout, available);
   const hasPanel = view.kind === "board" && !!view.chat && panelOn;
-  const w = layoutWidths(width, widths, { sideHidden, panel: hasPanel, overlay });
+  const w = layoutWidths(available, widths, { sideHidden, panel: hasPanel, overlay });
   const sel = view.kind === "home" ? "" : `${view.kind === "board" ? view.board : ""}|${view.chat}`;
 
   let main;
@@ -69,6 +72,7 @@ export function WideLayout({ layout }: { layout: Exclude<Layout, "phone"> }) {
       {overlay && !sideHidden && <Pressable {...tid("side-backdrop")} accessibilityLabel="Hide sidebar" focusable={false} style={styles.backdrop} onPress={() => setSideHidden(true)} />}
       <Guard what="this page" resetKey={sel}>{main}</Guard>
       <slots.SubagentDrawer />
+      <PreviewDock width={previewWidth} />
     </View>
   );
 }

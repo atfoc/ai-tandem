@@ -598,13 +598,14 @@ type Item struct {
 	// text
 	Done bool `json:"done,omitempty"`
 	// tool
-	ToolID  string          `json:"toolId,omitempty"`
-	Name    string          `json:"name,omitempty"` // Claude tool name, or mcp__board__<tool> for board tools of both agents
-	Input   json.RawMessage `json:"input,omitempty"`
-	Partial string          `json:"partial,omitempty"`
-	Result  *string         `json:"result,omitempty"` // nil while running
-	IsError bool            `json:"isError,omitempty"`
-	Denied  bool            `json:"denied,omitempty"`
+	ToolID       string          `json:"toolId,omitempty"`
+	Name         string          `json:"name,omitempty"` // Claude tool name, or mcp__board__<tool> for board tools of both agents
+	Input        json.RawMessage `json:"input,omitempty"`
+	Partial      string          `json:"partial,omitempty"`
+	Result       *string         `json:"result,omitempty"` // nil while running
+	IsError      bool            `json:"isError,omitempty"`
+	Denied       bool            `json:"denied,omitempty"`
+	PreviewImage *Image          `json:"previewImage,omitempty"`
 	// perm
 	RequestID string `json:"requestId,omitempty"`
 	ToolName  string `json:"toolName,omitempty"`

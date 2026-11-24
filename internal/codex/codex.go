@@ -16,6 +16,7 @@ import (
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/gitworker"
 	"ai-whiteboard/internal/model"
+	"ai-whiteboard/internal/preview"
 )
 
 const (
@@ -267,8 +268,15 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 	if o.Effort != "" {
 		config["model_reasoning_effort"] = o.Effort
 	}
+	var instructions []string
 	if o.BoardID != "" && s.Prompt != "" {
-		params["developerInstructions"] = s.Prompt
+		instructions = append(instructions, s.Prompt)
+	}
+	if o.Preview {
+		instructions = append(instructions, preview.Instructions)
+	}
+	if len(instructions) > 0 {
+		params["developerInstructions"] = strings.Join(instructions, "\n\n")
 	}
 	if o.MCP != nil && o.MCP.MCPURL != "" {
 		// The board server scopes tool access to this chat's token, including subagent limits.
@@ -277,6 +285,9 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 			"required":                    true,
 			"http_headers":                map[string]string{"Authorization": "Bearer " + o.MCP.Token},
 			"default_tools_approval_mode": "approve",
+		}
+		if o.Preview {
+			config["mcp_servers.preview"] = map[string]any{"url": agent.PreviewURL(o.MCP.MCPURL), "required": false, "http_headers": map[string]string{"Authorization": "Bearer " + o.MCP.Token}, "default_tools_approval_mode": "approve"}
 		}
 	}
 	return params
