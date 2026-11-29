@@ -24,6 +24,7 @@ type SpawnSubRequest struct {
 	Model       string          // empty = the chat's model when Kind is the chat's and it still fits the list, else a new-chat default
 	Effort      string          // empty = the chat's effort for a named model or the chat's own unless the list rules it out, else a default
 	Git         bool            // provision an independent clone for a Codex worker
+	Network     bool            // give a Codex worker network access, when the person's setting allows it
 	// From is the sid of the subagent that calls; "" = the chat's agent. The new subagent is its:
 	// recorded with it as Parent, linked from the spawn call in its thread, and where Kind, Model
 	// and Effort say "the chat's" above, it is the caller's own that is meant.
@@ -137,6 +138,16 @@ func (m *Manager) SpawnSubagent(chatID string, req SpawnSubRequest) (model.Subag
 		unlock()
 		return model.Subagent{}, err
 	}
+	if req.Network {
+		if kind != model.Codex {
+			unlock()
+			return model.Subagent{}, errors.New("network: true is only for Codex subagents: the other agents have no network wall of the app's to open")
+		}
+		if err := m.networkAllowed(); err != nil {
+			unlock()
+			return model.Subagent{}, err
+		}
+	}
 	// The chat's cap on running subagents, last of the refusals: counting and recording the new
 	// one are one step under c.mu, so two spawns at once cannot both take the last place. A
 	// refused spawn leaves no record and starts no process, and is not queued.
@@ -165,6 +176,7 @@ func (m *Manager) SpawnSubagent(chatID string, req SpawnSubRequest) (model.Subag
 			Status:      model.SubRunning,
 			Started:     m.nowMs(),
 			Session:     session,
+			Network:     req.Network,
 		},
 		tr:   transcript.New(filepath.Join(m.subDir(c.meta.ID, sid), "items.jsonl")),
 		stop: make(chan struct{}),
@@ -536,6 +548,7 @@ func (m *Manager) subSpawnOptions(c *Chat, sid string, leaf bool, kind model.Age
 	if binding := c.subs[sid].meta.GitWorkspace; binding.Path != "" {
 		opts.Cwd, opts.GitWorkspace = binding.Path, binding
 	}
+	opts.Network = kind == model.Codex && c.subs[sid].meta.Network
 	return opts
 }
 

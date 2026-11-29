@@ -8,7 +8,7 @@ import { setBoardSide } from "../src/state/ports.ts";
 import { connect } from "../src/state/conn.ts";
 import { getState, setState } from "../src/state/store.ts";
 import { DEFAULT_SETTINGS, settingsOf } from "../src/settingsapi.ts";
-import { applySettings, setRemoveWorkerClones, settingsFor } from "../src/state/settings.ts";
+import { applySettings, setCodexWorkerNetwork, setRemoveWorkerClones, settingsFor } from "../src/state/settings.ts";
 import { LOCAL_SERVER } from "../src/types.ts";
 
 setBoardSide({ runTool: async () => ({}) as any, flushAll: async () => {}, boardLost() {}, granted() {}, handOver: async () => {}, streamOpened() {}, afterSnapshot() {}, sectionBack() {},
@@ -29,7 +29,18 @@ test("a snapshot without the switch, or with it not on, has it off", () => {
   assert.deepEqual(settingsOf(undefined), DEFAULT_SETTINGS);
   assert.deepEqual(settingsOf({}), DEFAULT_SETTINGS);
   assert.deepEqual(settingsOf({ removeWorkerClones: "yes" }), DEFAULT_SETTINGS);
-  assert.deepEqual(settingsOf({ removeWorkerClones: true }), { removeWorkerClones: true });
+  assert.deepEqual(settingsOf({ removeWorkerClones: true }), { removeWorkerClones: true, codexWorkerNetwork: "never" });
+  assert.equal(settingsOf({ codexWorkerNetwork: "any" }).codexWorkerNetwork, "any");
+  assert.equal(settingsOf({ codexWorkerNetwork: "everything" }).codexWorkerNetwork, "never");
+});
+
+test("setting the Codex worker network patches the server and is put back when refused", async () => {
+  await setCodexWorkerNetwork("any");
+  assert.equal(settingsFor(LOCAL_SERVER).codexWorkerNetwork, "any");
+  assert.deepEqual(fake.calls.at(-1)?.body, { codexWorkerNetwork: "any" });
+  answer = refuse(500, { error: "no" });
+  await assert.rejects(setCodexWorkerNetwork("never"));
+  assert.equal(settingsFor(LOCAL_SERVER).codexWorkerNetwork, "any");
 });
 
 test("a server's switches are kept by its entry id, and every switch is off until its snapshot says", () => {

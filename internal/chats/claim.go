@@ -58,6 +58,9 @@ func canonicalSpawnArgs(req SpawnSubRequest) string {
 	if req.Git {
 		out["git"] = true
 	}
+	if req.Network {
+		out["network"] = true
+	}
 	b, _ := json.Marshal(out)
 	return string(b)
 }
@@ -80,6 +83,9 @@ func canonicalToolInput(input json.RawMessage) string {
 	}
 	if git, _ := m["git"].(bool); git {
 		out["git"] = true
+	}
+	if network, _ := m["network"].(bool); network {
+		out["network"] = true
 	}
 	b, _ := json.Marshal(out)
 	return string(b)

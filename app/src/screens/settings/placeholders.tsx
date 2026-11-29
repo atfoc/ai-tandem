@@ -4,19 +4,22 @@
 // replace them.
 import { StyleSheet, View } from "react-native";
 
-import { setRemoveWorkerClones } from "@aiwb/core/state/settings.ts";
+import { setCodexWorkerNetwork, setRemoveWorkerClones } from "@aiwb/core/state/settings.ts";
 import { setState } from "@aiwb/core/state/store.ts";
 import { LOCAL_SERVER } from "@aiwb/core/types.ts";
 
 import { useStore } from "../../state/useStore.ts";
 import { openVoiceSettings } from "../../voice/index.ts";
 import { Cell, CellGroup } from "../../ui/Cells.tsx";
+import { Text } from "../../ui/Text.tsx";
+import { TYPE } from "../../ui/metrics.ts";
 import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.tsx";
 import { tid } from "../../ui/tid.ts";
 import { registerScreen, screenSpec } from "../shell/screens.ts";
 import { setShowArchived } from "../sidebar/Foot.tsx";
 import { S1_TID } from "./ids.ts";
+import { workerNetworkValue } from "./rows.ts";
 
 function Page({ name, children }: { name: string; children: React.ReactNode }) {
   const { tokens: t } = useTheme();
@@ -61,11 +64,28 @@ function WorkerClones() {
   );
 }
 
+/** Whether Codex workers may be given network access: the server's choice (state/settings.ts), shown at once and put back when refused. */
+function WorkerNetwork() {
+  const v = useStore((s) => s.settings[LOCAL_SERVER]?.codexWorkerNetwork ?? "never");
+  const set = (x: "never" | "any") => { setCodexWorkerNetwork(x).catch(() => { /* refused: the list shows what the server has */ }); };
+  return (
+    <Page name="worker-network">
+      <CellGroup footer="An orchestrating agent can ask for a Codex worker with network access, for work that must install packages or upload its results. Never refuses every such request. Any host lets that worker's commands reach any host, with no per-host limit. A worker can send away anything it can read, so text that tricks it could make it do so. A Git worker with network may also be able to push with your Git credentials, if they are reachable from its sandbox (an SSH agent, a credential helper). Network never widens what a worker can read or write. It covers subagents only, and affects workers started after you change it.">
+        {(["never", "any"] as const).map((x) => (
+          <Cell key={x} data={{ value: x, checked: v === x ? "true" : "false" }} label={workerNetworkValue(x)} chevron={false}
+            onPress={() => set(x)} trailing={v === x ? <Text size={TYPE.control} tone="accent" weight="600" accessibilityElementsHidden>✓</Text> : undefined} />
+        ))}
+      </CellGroup>
+    </Page>
+  );
+}
+
 const PLACEHOLDERS: [name: string, title: string, component: () => React.JSX.Element][] = [
   ["servers", "Servers", Servers],
   ["library", "Prompt library", Library],
   ["archived", "Archived", Archived],
   ["voice-settings", "Voice", Voice],
+  ["worker-network", "Codex worker network", WorkerNetwork],
   ["worker-clones", "Git worker clones", WorkerClones],
 ];
 

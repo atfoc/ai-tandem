@@ -625,10 +625,14 @@ func (r *Relay) callSpawnFamily(caller chats.Caller, name string, args json.RawM
 		if err != nil {
 			return spawnErrorText(err), true
 		}
-		if sa.GitWorkspace.Path != "" {
-			return fmt.Sprintf("spawned subagent %s (%s) as a Git worker: when it ends, its branches are imported into the repository under tandem/%s/ and its result names them", sa.ID, sa.Status, sa.ID), false
+		note := ""
+		if sa.Network {
+			note = ". It has network access: its commands can reach any host (it can install packages and upload its results itself); the app's folder and the repository's Git metadata stay out of its reach"
 		}
-		return fmt.Sprintf("spawned subagent %s (%s)", sa.ID, sa.Status), false
+		if sa.GitWorkspace.Path != "" {
+			return fmt.Sprintf("spawned subagent %s (%s) as a Git worker: when it ends, its branches are imported into the repository under tandem/%s/ and its result names them%s", sa.ID, sa.Status, sa.ID, note), false
+		}
+		return fmt.Sprintf("spawned subagent %s (%s)%s", sa.ID, sa.Status, note), false
 	case "stop_subagent":
 		sid, err := parseSIDArgs(name, args)
 		if err != nil {
@@ -704,6 +708,7 @@ func parseSpawnArgs(args json.RawMessage) (chats.SpawnSubRequest, error) {
 		Model       string `json:"model"`
 		Effort      string `json:"effort"`
 		Git         bool   `json:"git"`
+		Network     bool   `json:"network"`
 	}
 	if len(args) > 0 && string(args) != "null" {
 		if err := json.Unmarshal(args, &p); err != nil {
@@ -721,7 +726,7 @@ func parseSpawnArgs(args json.RawMessage) (chats.SpawnSubRequest, error) {
 		kind = model.AgentKind(p.Agent)
 	}
 	return chats.SpawnSubRequest{
-		Prompt: p.Prompt, Description: p.Description, Kind: kind, Model: p.Model, Effort: p.Effort, Git: p.Git,
+		Prompt: p.Prompt, Description: p.Description, Kind: kind, Model: p.Model, Effort: p.Effort, Git: p.Git, Network: p.Network,
 	}, nil
 }
 

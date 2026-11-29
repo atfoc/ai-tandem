@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stepsLine, stepsSummary, subNeighbours, subScreenSub } from "../src/logic/subagents.ts";
+import { stepsLine, stepsSummary, subLine, subNeighbours, subScreenSub } from "../src/logic/subagents.ts";
 import type { Item, Subagent } from "../src/types.ts";
 
 const tool = (name: string, input: object = {}): Item => ({ kind: "tool", toolId: `${name}${Math.random()}`, name, input, result: "ok" });
@@ -41,4 +41,12 @@ test("subNeighbours goes through the tree without wrapping", () => {
   assert.deepEqual(subNeighbours(subs.s3, subs), { prev: subs.s1, next: subs.s2 });
   assert.deepEqual(subNeighbours(subs.s2, subs), { prev: subs.s3, next: undefined });
   assert.deepEqual(subNeighbours(sa("zz"), subs), {});
+});
+
+test("a worker with network is marked in its header and on its row line", () => {
+  const w = sa("s1", { network: true });
+  assert.equal(subScreenSub(w, { s1: w }).text, "Subagent 1 of 1 · Done · network: any host");
+  assert.match(subLine({ kind: "tool" } as Item, w).text, /network: any host$/);
+  const plain = sa("s2");
+  assert.doesNotMatch(subScreenSub(plain, { s2: plain }).text, /network/);
 });

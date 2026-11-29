@@ -23,7 +23,7 @@ import { S1_TID } from "./ids.ts";
 import { ACCOUNTS_SCREEN } from "./accounts/ids.ts";
 import { accountsRowLine } from "./accounts/model.ts";
 import { editingLine } from "./editing.ts";
-import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine, workerClonesValue } from "./rows.ts";
+import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine, workerClonesValue, workerNetworkValue } from "./rows.ts";
 
 /** Whether the voice key is set: null until the keystore has answered. Read again whenever the stack changes, so a return from Voice shows
  *  the key just saved. It is a local read; nothing else of voice is asked. */
@@ -49,6 +49,7 @@ export function Settings() {
   const line = useMemo(() => serversLine(servers, { localNetworkDenied }), [servers, localNetworkDenied]);
   const aliases = useStore((s) => s.aliases);
   const accounts = useMemo(() => accountsRowLine(accountSections(servers, aliases).map((x) => x.list)), [servers, aliases]);
+  const workerNetwork = useStore((s) => s.settings[LOCAL_SERVER]?.codexWorkerNetwork ?? "never");
   const removesClones = useStore((s) => s.settings[LOCAL_SERVER]?.removeWorkerClones ?? false);
   const row = (name: string) => ({ testID: S1_TID.row, data: { row: name }, onPress: () => { pushScreen(name === "voice" ? "voice-settings" : name, {}); } });
   return (
@@ -59,6 +60,7 @@ export function Settings() {
       </CellGroup>
       <CellGroup title="Agents">
         <Cell {...row("plan-usage")} label="Plan usage" onPress={() => openPlanOverview()} />
+        <Cell {...row("worker-network")} label="Codex worker network" value={workerNetworkValue(workerNetwork)} />
         <Cell {...row("worker-clones")} label="Git worker clones" value={workerClonesValue(removesClones)} />
         <Cell {...row(ACCOUNTS_SCREEN)} label={SCREEN_WORDS.settingsRow} sub={accounts.text}
           leading={<Tile colour="claude">{(c) => <AccountsGlyph color={c} />}</Tile>} />

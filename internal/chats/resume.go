@@ -89,6 +89,13 @@ func (m *Manager) restartSub(chatID, by, sid, message string) (model.Subagent, e
 		unlock()
 		return model.Subagent{}, err
 	}
+	if s.meta.Network {
+		// A worker keeps the network it was started with, while the setting still allows it.
+		if err := m.networkAllowed(); err != nil {
+			unlock()
+			return model.Subagent{}, err
+		}
+	}
 	depth, limit := subLimits(c)
 	if n := runningAppSubs(c); limit > 0 && n >= limit {
 		unlock()

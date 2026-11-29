@@ -195,6 +195,17 @@ without a card. Reading the repository's files is allowed. It is not a wall arou
 a shell command can still reach the repository by a path it does not spell out. Only the import
 above puts commits there.
 
+**Network for Codex workers.** A Codex subagent has no network: it cannot install a package or upload
+what it made. An orchestrating agent can ask for one with network (`network: true` on `spawn_subagent`),
+and **Settings > Codex worker network** decides whether Tandem honours it: **Never** (the default)
+refuses the spawn, **Any host** lets that worker's commands reach any host, with no per-host limit.
+Network never widens what the worker can read or write. The setting covers subagents only, never a
+chat's own Codex agent, and affects workers started after you change it; a worker keeps the network it
+was started with, and a resume is refused once the setting no longer allows it. A worker with network
+can send away anything it can read, and text it reads that tricks it could make it do so. A Git worker
+with network may also be able to add a remote and push with your own Git credentials, if they are
+reachable from its sandbox (an SSH agent, a credential helper): Tandem does not keep it from them.
+
 On a Claude account, which runs in a Docker container, the folder of the clones is mounted in
 every container without you adding it, and is not listed among the account's folders. A container
 made before this needs one restart (the account shows "Restart needed") before it can run a Git

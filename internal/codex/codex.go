@@ -190,6 +190,7 @@ func (s *Spawner) openThread(ctx context.Context, p *proc, src *agent.ForkSource
 		Thread                  struct{ ID string }
 		ActivePermissionProfile *struct{ ID string }
 		RuntimeWorkspaceRoots   []string
+		Sandbox                 *sandboxReply
 	}
 	if err := p.conn.call(ctx, method, params, &r); err != nil {
 		return err
@@ -204,6 +205,10 @@ func (s *Spawner) openThread(ctx context.Context, p *proc, src *agent.ForkSource
 	p.mu.Unlock()
 	if profile, ok := params["permissions"].(string); ok && (r.ActivePermissionProfile == nil || r.ActivePermissionProfile.ID != profile) {
 		return errors.New("Codex did not apply Tandem's sandbox profile. Use Codex CLI 0.170.0 or later.")
+	}
+	if o.Network && !networkGranted(r.Sandbox.get()) {
+		// A worker that asked for network and was not given it fails here: it must not run without it.
+		return errors.New("Codex did not give the worker network access, which was asked for")
 	}
 	if o.GitWorkspace.Path != "" && !slices.Equal(r.RuntimeWorkspaceRoots, []string{o.Cwd}) {
 		return fmt.Errorf("Codex did not use the Git clone as its sole runtime workspace root: %v", r.RuntimeWorkspaceRoots)
@@ -224,6 +229,22 @@ func (s *Spawner) openThread(ctx context.Context, p *proc, src *agent.ForkSource
 	return nil
 }
 
+// sandboxReply is the sandbox policy a thread/start reply reports.
+type sandboxReply struct {
+	Type          string
+	NetworkAccess bool
+}
+
+func (s *sandboxReply) get() sandboxReply {
+	if s == nil {
+		return sandboxReply{}
+	}
+	return *s
+}
+
+// networkGranted says whether the sandbox a thread reports lets commands reach the network.
+func networkGranted(s sandboxReply) bool { return s.Type == "dangerFullAccess" || s.NetworkAccess }
+
 func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 	config := map[string]any{"features.multi_agent": false}
 	params := map[string]any{
@@ -243,12 +264,14 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 			filesystem[filepath.Join(binding.Path, ".git")] = "write"
 			params["runtimeWorkspaceRoots"] = []string{binding.Path}
 		}
-		config["permissions"] = map[string]any{
-			profile: map[string]any{
-				"extends":    ":workspace",
-				"filesystem": filesystem,
-			},
+		prof := map[string]any{
+			"extends":    ":workspace",
+			"filesystem": filesystem,
 		}
+		if o.Network {
+			prof["network"] = map[string]any{"enabled": true}
+		}
+		config["permissions"] = map[string]any{profile: prof}
 		params["permissions"] = profile
 		// `permissions` selects the profile for thread/start only. Codex rebuilds its
 		// configuration from the config layers when it sets up each model request (Codex
@@ -258,6 +281,9 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 		config["default_permissions"] = profile
 	} else {
 		params["sandbox"] = "workspace-write"
+		if o.Network {
+			config["sandbox_workspace_write"] = map[string]any{"network_access": true}
+		}
 	}
 	if o.Cwd != "" {
 		params["cwd"] = o.Cwd

@@ -41,6 +41,9 @@ type SpawnOptions struct {
 
 	// GitWorkspace is the Codex worker clone, when provisioned by the manager.
 	GitWorkspace model.GitWorkspace
+	// Network opens the network for a Codex worker's commands: only a subagent the person's setting
+	// allowed it for (model.NetworkAny). Every other process has the sandbox's own network.
+	Network bool
 }
 
 type BoardAccess struct {

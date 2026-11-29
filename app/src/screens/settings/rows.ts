@@ -36,6 +36,11 @@ export function workerClonesValue(removes: boolean): string {
   return removes ? "Removed with their chat" : "Kept";
 }
 
+/** Codex worker network's value: whether a Codex subagent may be given network access when its orchestrator asks. */
+export function workerNetworkValue(v: "never" | "any"): string {
+  return v === "any" ? "Any host" : "Never";
+}
+
 export function archivedValue(chats: Record<string, { archived?: boolean }> | { archived?: boolean }[]): string {
   const n = (Array.isArray(chats) ? chats : Object.values(chats)).filter((c) => c.archived).length;
   return n === 0 ? "None" : String(n);

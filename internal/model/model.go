@@ -88,7 +88,16 @@ type Settings struct {
 	// imported. Off: clones are kept, as they are for a resume. The branches imported into the
 	// repository are never removed.
 	RemoveWorkerClones bool `json:"removeWorkerClones,omitempty"`
+	// CodexWorkerNetwork decides whether a Codex subagent may be given network access when its
+	// orchestrator asks for it: NetworkNever (also "") refuses the request, NetworkAny honours it.
+	CodexWorkerNetwork string `json:"codexWorkerNetwork,omitempty"`
 }
+
+// The values of Settings.CodexWorkerNetwork.
+const (
+	NetworkNever = "never"
+	NetworkAny   = "any"
+)
 
 // Catalog returns the last model list an agent reported, or nil when none is known. It is nil-receiver
 // safe. For Cursor it falls back to the legacy cursorCatalog field, which is still read but no
@@ -834,4 +843,7 @@ type Subagent struct {
 	ErrorKind string `json:"errorKind,omitempty"`
 	// Cause is why it is in its status when that is not running; "" in a record from before.
 	Cause SubCause `json:"cause,omitempty"`
+	// Network says a Codex worker was started with network access (the setting allowed it); it keeps
+	// it for every start of the same subagent, checked against the setting again at each.
+	Network bool `json:"network,omitempty"`
 }

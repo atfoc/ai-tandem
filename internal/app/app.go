@@ -597,6 +597,18 @@ func (a *App) emptyGroups(gone map[string]bool, to string, deleteContents bool) 
 	return nil
 }
 
+// SetCodexWorkerNetwork sets whether Codex subagents may be given network access (model.NetworkNever
+// or model.NetworkAny). It affects workers started after it.
+func (a *App) SetCodexWorkerNetwork(v string) error {
+	if v != model.NetworkNever && v != model.NetworkAny {
+		return fmt.Errorf("codexWorkerNetwork must be %q or %q", model.NetworkNever, model.NetworkAny)
+	}
+	return a.St.Update(func(s *model.State) error {
+		s.Settings.CodexWorkerNetwork = v
+		return nil
+	})
+}
+
 // SetRemoveWorkerClones sets the switch that removes a Git worker's clone once its chat is deleted and
 // its branches were imported (model.Settings).
 func (a *App) SetRemoveWorkerClones(on bool) error {

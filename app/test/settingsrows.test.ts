@@ -7,7 +7,7 @@ import type { LibraryView } from "@aiwb/core/logic/library.ts";
 import type { ServerState, ServerView } from "@aiwb/core/logic/servers.ts";
 
 import { AUTOSEND_OFF, AUTOSEND_ON } from "../src/voice/words.ts";
-import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine, workerClonesValue } from "../src/screens/settings/rows.ts";
+import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine, workerClonesValue, workerNetworkValue } from "../src/screens/settings/rows.ts";
 
 const server = (name: string, state: ServerState): ServerView => ({ id: name, name, state });
 const library = (n: number): LibraryView => ({ server: "local", name: "This computer", connected: true, groups: [], prompts: Array.from({ length: n }, (_, i) => ({ id: `p${i}` }) as LibraryView["prompts"][number]) });
@@ -63,4 +63,9 @@ test("Appearance names the choice, a flavour under Catppuccin", () => {
   assert.equal(appearanceLine("system"), "System");
   assert.equal(appearanceLine("mocha"), "Catppuccin Mocha");
   assert.equal(appearanceLine("frappe"), "Catppuccin Frappé");
+});
+
+test("the Codex worker network's value says whether a worker may be given network", () => {
+  assert.equal(workerNetworkValue("never"), "Never");
+  assert.equal(workerNetworkValue("any"), "Any host");
 });

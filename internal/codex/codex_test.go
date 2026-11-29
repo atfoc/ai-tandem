@@ -426,3 +426,31 @@ func TestAccountRateLimitNotification(t *testing.T) {
 		t.Fatalf("fresh check did not replace the passive update: %+v, %v, %d checks", u, err, calls)
 	}
 }
+
+// A worker given network has it in its profile, and only then: the profile of a Git worker and of
+// every other process stays walled.
+func TestThreadParamsNetworkOnlyWhenAsked(t *testing.T) {
+	s := &Spawner{AppRoot: "/data/store"}
+	binding := model.GitWorkspace{
+		Path: "/data/store-workers/codex-1", SourceRoot: "/src/worktree",
+		SourceGitDir: "/src/project/.git", SourceCommonDir: "/src/project/.git",
+	}
+	profileOf := func(o agent.SpawnOptions, name string) map[string]any {
+		return s.threadParams(o)["config"].(map[string]any)["permissions"].(map[string]any)[name].(map[string]any)
+	}
+	if _, ok := profileOf(agent.SpawnOptions{Cwd: "/work", Subagent: true}, permissionProfile)["network"]; ok {
+		t.Fatal("a worker that did not ask has network")
+	}
+	with := profileOf(agent.SpawnOptions{Cwd: "/work", Subagent: true, Network: true}, permissionProfile)
+	if n, _ := with["network"].(map[string]any); n["enabled"] != true || with["filesystem"].(map[string]string)["/data/store"] != "deny" {
+		t.Fatalf("profile with network: %v", with)
+	}
+	git := profileOf(agent.SpawnOptions{Cwd: binding.Path, GitWorkspace: binding, Subagent: true, Network: true}, gitWorkerProfile)
+	fs := git["filesystem"].(map[string]string)
+	if n, _ := git["network"].(map[string]any); n["enabled"] != true || fs["/data/store"] != "deny" || fs[binding.SourceCommonDir] != "deny" {
+		t.Fatalf("Git worker profile with network: %v", git)
+	}
+	if networkGranted(sandboxReply{Type: "workspaceWrite"}) || !networkGranted(sandboxReply{Type: "workspaceWrite", NetworkAccess: true}) {
+		t.Fatal("networkGranted reads the reply wrongly")
+	}
+}

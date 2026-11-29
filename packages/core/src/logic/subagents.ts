@@ -96,6 +96,14 @@ export function showReport(it: Item, sa: Subagent, items?: Item[]): boolean {
  *  activity or result, one that is paused or retried says so, and one that waits says what it waits on
  *  (subs: the chat's subagents; now: unix ms, for the time to the next attempt). */
 export function subLine(it: Item, sa: Subagent, items?: Item[], nameOf?: BoardNames, subs?: Record<string, Subagent>, now = Date.now()): { text: string; tone: "live" | "muted" | "error" } {
+  const line = subLineOf(it, sa, items, nameOf, subs, now);
+  return sa.network ? { ...line, text: `${line.text} · ${NETWORK_MARK}` } : line;
+}
+
+/** What marks a worker that has network access, on its row and in its header. */
+export const NETWORK_MARK = "network: any host";
+
+function subLineOf(it: Item, sa: Subagent, items?: Item[], nameOf?: BoardNames, subs?: Record<string, Subagent>, now = Date.now()): { text: string; tone: "live" | "muted" | "error" } {
   if (sa.notCarried) return { text: NOT_CARRIED, tone: "muted" };
   if (sa.status === "paused") return { text: pausedLine(sa), tone: "error" };
   if (sa.status === "running" && sa.retry?.attempt) return { text: retryLine(sa.retry, now), tone: "muted" };
@@ -292,7 +300,7 @@ export function subScreenSub(sa: Subagent, subs: Record<string, Subagent> | unde
     : sa.status === "failed" ? { word: "Failed", tone: "bad" as const }
     : sa.status === "stopped" ? { word: "Stopped", tone: "wait" as const }
     : { word: String(sa.status ?? ""), tone: "wait" as const };
-  return { text: [at >= 0 ? `Subagent ${at + 1} of ${list.length}` : "Subagent", state.word].filter(Boolean).join(" · "), tone: state.tone };
+  return { text: [at >= 0 ? `Subagent ${at + 1} of ${list.length}` : "Subagent", state.word, sa.network ? NETWORK_MARK : ""].filter(Boolean).join(" · "), tone: state.tone };
 }
 
 /** The subagents on either side of one in the chat's order, without wrapping round: the first has no previous, the last no next. */

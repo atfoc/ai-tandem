@@ -22,7 +22,7 @@ export type Snapshot = {
   chats: ChatView[];
   library?: LibraryTree | null; // this server's prompt library; null or absent for a server without one
   libraryNotice?: string;       // why the library's file was set aside when the server started
-  settings?: { removeWorkerClones?: boolean }; // the server's switches (settingsapi.ts)
+  settings?: { removeWorkerClones?: boolean; codexWorkerNetwork?: string }; // the server's switches (settingsapi.ts)
   defaults: Defaults;
   agents?: AgentKind[]; // the server's usable agents
   catalogs: Partial<Record<AgentKind, Catalog | null>>;

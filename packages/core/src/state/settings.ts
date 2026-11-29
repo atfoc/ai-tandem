@@ -1,6 +1,6 @@
 // The switches of each server (settingsapi.ts) in the state: what its snapshot says, what the Settings screen sets. Kept by entry id
 // (LOCAL_SERVER for this computer). A server whose snapshot has not come has every switch off.
-import { DEFAULT_SETTINGS, setSettings, settingsOf, type ServerSettings } from "../settingsapi.ts";
+import { DEFAULT_SETTINGS, setSettings, settingsOf, type CodexWorkerNetwork, type ServerSettings } from "../settingsapi.ts";
 import { LOCAL_SERVER } from "../types.ts";
 import { getState, setState } from "./store.ts";
 
@@ -21,6 +21,18 @@ export async function setRemoveWorkerClones(on: boolean, server: string = LOCAL_
   setState({ settings: { ...getState().settings, [server]: { ...before, removeWorkerClones: on } } });
   try {
     await setSettings({ removeWorkerClones: on }, server);
+  } catch (e) {
+    setState({ settings: { ...getState().settings, [server]: before } });
+    throw e;
+  }
+}
+
+/** Sets whether Codex subagents may be given network access (workers started after it). Shown at once, put back when refused. */
+export async function setCodexWorkerNetwork(v: CodexWorkerNetwork, server: string = LOCAL_SERVER): Promise<void> {
+  const before = settingsFor(server);
+  setState({ settings: { ...getState().settings, [server]: { ...before, codexWorkerNetwork: v } } });
+  try {
+    await setSettings({ codexWorkerNetwork: v }, server);
   } catch (e) {
     setState({ settings: { ...getState().settings, [server]: before } });
     throw e;

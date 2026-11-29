@@ -397,6 +397,7 @@ export type Subagent = {
   retry?: Retry; // set while it is being retried after a temporary error (status running); absent otherwise
   errorKind?: string; // paused: the agent.Temporary of its last failed turn
   cause?: string; // why it is in its status when that is not running (model.SubCause); absent in a record from before
+  network?: boolean; // a Codex worker started with network access: its commands can reach any host
 };
 
 /** A server's tree: its groups in its order, with its boards, chats, branch records and defaults. What the
