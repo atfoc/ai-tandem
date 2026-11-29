@@ -158,6 +158,9 @@ type retryWait struct {
 	timer   *time.Timer
 	ticket  *gateTicket
 	started bool // its process was started: the next reply or failure ends it
+	// limit: it waits for a plan limit to reset (limitwait.go); attempt then counts the attempts
+	// spent before, and the wait spends none.
+	limit bool
 }
 
 // cancel stops the timer and leaves the gate, so that the attempt never starts, or frees the slot
@@ -174,7 +177,7 @@ func (w *retryWait) cancel(g *retryGate) {
 
 // model is the record clients see.
 func (w *retryWait) model() model.Retry {
-	return model.Retry{Attempt: w.attempt, Of: retryAttempts, At: w.at.UnixMilli(), Kind: string(w.kind), Error: w.reason}
+	return model.Retry{Attempt: max(1, w.attempt), Of: retryAttempts, At: w.at.UnixMilli(), Kind: string(w.kind), Error: w.reason, Limit: w.limit}
 }
 
 // kindLabel is how a class of temporary error is named in a sentence.
@@ -305,6 +308,9 @@ func pausedListBlock(subs []model.Subagent, withMessage bool) string {
 func whyText(sa model.Subagent) string {
 	switch sa.Status {
 	case model.SubPaused:
+		if sa.Cause == model.CauseLimitTooLong {
+			return fmt.Sprintf("a plan limit was reached and it resets too late for the app to wait for it (%s)", clip(sa.Error, 300))
+		}
 		cause := fmt.Sprintf("(%s: %s)", kindLabel(sa.ErrorKind), clip(sa.Error, 300))
 		if sa.Cause == model.CauseRetryingAtStop {
 			return "it was being retried after a temporary error when the server stopped " + cause

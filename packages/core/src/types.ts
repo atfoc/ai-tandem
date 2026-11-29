@@ -146,6 +146,7 @@ export type UsageLimit = {
   resetsAt?: string;
   severity?: string;
   active?: boolean;
+  asOf?: string; // when this row's own number is from; a passive update moves only the rows it carried
 };
 
 /** chat.json */
@@ -182,6 +183,7 @@ export type Retry = {
   at?: number;     // unix ms the attempt is due; in the past once it waits for the limiter or runs
   kind: string;    // the agent.Temporary of the failed turn: "login", "rate_limit", "overloaded", "server_error", "retried"
   error?: string;  // the failed turn's error text
+  limit?: boolean; // waiting for a plan limit to reset, not spending attempts: `at` is when it carries on
 };
 
 /** What clients see: ChatMeta without token, sessionId, turnActive (and mcpInstructionsSent), plus live state.

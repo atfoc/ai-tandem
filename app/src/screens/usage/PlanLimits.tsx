@@ -1,7 +1,7 @@
 import { StyleSheet, View, type TextStyle } from "react-native";
 
 import { agentName } from "@aiwb/core/agents.ts";
-import { limitTone, resetAt, resetIn, sortLimits, usedShare, usedWords } from "@aiwb/core/logic/usage.ts";
+import { limitTone, resetAt, resetIn, rowAge, sortLimits, usedShare, usedWords } from "@aiwb/core/logic/usage.ts";
 import type { AgentKind, PlanUsage, UsageLimit } from "@aiwb/core/types.ts";
 
 import { TYPE } from "../../ui/metrics.ts";
@@ -39,7 +39,8 @@ function LimitRow({ limit, now, layout, touch }: { limit: UsageLimit; now: numbe
   const phone = layout === "phone";
   const compact = layout === "compact";
   const tone = phone ? phoneTone(limit) : limitTone(limit);
-  const when = resetWords(limit, now);
+  const age = rowAge(limit, now);
+  const when = [resetWords(limit, now), age].filter(Boolean).join(" · ");
   const ref = useControlRef(when && limit.resetsAt ? new Date(limit.resetsAt).toLocaleString() : undefined);
   const fill = tone === "danger" ? t.danger : tone === "warn" ? t.warn : t.accent;
   const words = tone === "danger" ? t.danger : tone === "warn" ? t.warnText : t.muted;
@@ -57,7 +58,7 @@ function LimitRow({ limit, now, layout, touch }: { limit: UsageLimit; now: numbe
       <View style={[styles.bar, phone && styles.phoneBar, { backgroundColor: t.line2 }]}>
         <View {...tid("usage-bar", { pct })} style={{ width: `${pct}%`, height: "100%", backgroundColor: fill, borderRadius: phone ? undefined : 3 }} />
       </View>
-      {when ? <View ref={ref}><Text {...tid("usage-reset")} size={phone || touch ? TYPE.secondary : 11} tone={compact ? "faint" : "muted"}>{when}</Text></View> : null}
+      {when ? <View ref={ref}><Text {...tid("usage-reset", { old: age ? true : undefined })} size={phone || touch ? TYPE.secondary : 11} tone={compact ? "faint" : "muted"}>{when}</Text></View> : null}
     </View>
   );
 }

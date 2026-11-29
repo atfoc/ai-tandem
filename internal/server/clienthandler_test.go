@@ -235,7 +235,7 @@ var wantRoutes = []string{
 	"POST /api/chats", "GET /api/chats/{id}", "GET /api/chats/{id}/items", "GET /api/chats/{id}/tree", "GET /api/chats/{id}/context",
 	"GET /api/chats/{id}/subagents/{sid}/items", "PATCH /api/chats/{id}", "POST /api/chats/{id}/messages",
 	"DELETE /api/chats/{id}/queue/{prompt}", "POST /api/chats/{id}/queue/resume",
-	"POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/permission", "PUT /api/chats/{id}/label", "PUT /api/chats/{id}/draft",
+	"POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/retry-now", "POST /api/chats/{id}/permission", "PUT /api/chats/{id}/label", "PUT /api/chats/{id}/draft",
 	"POST /api/chats/{id}/images", "GET /api/chats/{id}/images/{image}", "POST /api/chats/{id}/open", "POST /api/chats/{id}/fork",
 	"POST /api/chats/{id}/archive", "POST /api/chats/{id}/unarchive", "DELETE /api/chats/{id}", "POST /api/chats/{id}/unfollow",
 	"GET /api/dirs", "GET /api/usage", "GET /api/usage/{agent}",

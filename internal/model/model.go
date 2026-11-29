@@ -227,27 +227,33 @@ type UsageLimit struct {
 	ResetsAt time.Time `json:"resetsAt,omitzero"`  // zero: not reported
 	Severity string    `json:"severity,omitempty"` // "normal", …
 	Active   bool      `json:"active,omitempty"`   // the limit that binds right now
+	AsOf     time.Time `json:"asOf,omitzero"`      // when this row's own number is from; a passive update moves only the rows it carried
 }
 
 // ChatMeta is chat.json.
 type ChatMeta struct {
-	ID                  string    `json:"id"` // uuid v4
-	Agent               AgentKind `json:"agent"`
-	Name                string    `json:"name,omitempty"`
-	UserNamed           bool      `json:"userNamed,omitempty"`
-	Group               string    `json:"group,omitempty"` // plain chats (a group id or Ungrouped); empty for board chats, which use the board's group
-	Board               string    `json:"board,omitempty"` // board id for board chats
-	Cwd                 string    `json:"cwd"`
-	Model               string    `json:"model"`
-	Effort              string    `json:"effort,omitempty"`
-	SessionID           string    `json:"sessionId,omitempty"` // Claude and pi: chosen by the app; Cursor: from session/new
-	Locked              bool      `json:"locked"`              // first message sent: folder, model, effort fixed
-	Token               string    `json:"token,omitempty"`     // durable MCP credential, sent in the Authorization header (every chat)
-	Created             time.Time `json:"created"`
-	TurnActive          bool      `json:"turnActive,omitempty"`          // a turn was running at the last write
-	InstructionsSent    bool      `json:"instructionsSent,omitempty"`    // curl-era Cursor board chats; those chats are disabled
-	McpInstructionsSent bool      `json:"mcpInstructionsSent,omitempty"` // Cursor board chats — whiteboard MCP instructions already injected
-	Usage               Usage     `json:"usage"`
+	ID         string    `json:"id"` // uuid v4
+	Agent      AgentKind `json:"agent"`
+	Name       string    `json:"name,omitempty"`
+	UserNamed  bool      `json:"userNamed,omitempty"`
+	Group      string    `json:"group,omitempty"` // plain chats (a group id or Ungrouped); empty for board chats, which use the board's group
+	Board      string    `json:"board,omitempty"` // board id for board chats
+	Cwd        string    `json:"cwd"`
+	Model      string    `json:"model"`
+	Effort     string    `json:"effort,omitempty"`
+	SessionID  string    `json:"sessionId,omitempty"` // Claude and pi: chosen by the app; Cursor: from session/new
+	Locked     bool      `json:"locked"`              // first message sent: folder, model, effort fixed
+	Token      string    `json:"token,omitempty"`     // durable MCP credential, sent in the Authorization header (every chat)
+	Created    time.Time `json:"created"`
+	TurnActive bool      `json:"turnActive,omitempty"` // a turn was running at the last write
+	// LimitWait is the chat's agent waiting for a plan limit to reset at the last write, so that a
+	// restart goes on with the wait; LimitWaiting is the same for the chat or any subagent of it,
+	// so that the start finds the chats to load (chats.Manager.ResumeLimitWaits).
+	LimitWait           *Retry `json:"limitWait,omitempty"`
+	LimitWaiting        bool   `json:"limitWaiting,omitempty"`
+	InstructionsSent    bool   `json:"instructionsSent,omitempty"`    // curl-era Cursor board chats; those chats are disabled
+	McpInstructionsSent bool   `json:"mcpInstructionsSent,omitempty"` // Cursor board chats — whiteboard MCP instructions already injected
+	Usage               Usage  `json:"usage"`
 	// Drafts are the unsent messages in the composer, one per branch, by branch id ("main"
 	// included). Only a top-level chat's chat.json has them: a branch's own holds none. A map
 	// that is in a ChatMeta is never changed: a change puts a new map there, so a copy of the
@@ -693,6 +699,7 @@ type Retry struct {
 	At      int64  `json:"at,omitempty"`    // unix ms the attempt is due; in the past once it waits for the limiter or runs
 	Kind    string `json:"kind"`            // the agent.Temporary of the failed turn
 	Error   string `json:"error,omitempty"` // the failed turn's error text
+	Limit   bool   `json:"limit,omitempty"` // waiting for a plan limit to reset (no attempt is spent): At is when it carries on
 }
 
 // SubCause says why a subagent is in a status that is not running (stored, for the list of
@@ -714,6 +721,7 @@ const (
 	CauseNative         SubCause = "native"
 	CauseRetriesFailed  SubCause = "retries-failed"   // paused: its retries ran out
 	CauseRetryingAtStop SubCause = "retrying-at-stop" // paused: it was being retried when the server stopped
+	CauseLimitTooLong   SubCause = "limit-too-long"   // paused: a plan limit was reached that resets too late to wait for; Error names the reset
 )
 
 // SubDelivery says what the app owes the parent agent for an app-spawned subagent's result. Only

@@ -129,8 +129,8 @@ func TestArgsChatWithSubagentsOff(t *testing.T) {
 		t.Errorf("--append-system-prompt of a board chat with subagents off: %q", v)
 	}
 	args = testSpawner.Args(agent.SpawnOptions{SessionID: "s7", Cwd: "/tmp", MCP: mcp, NoSpawn: true})
-	if _, ok := flag(args, "--allowedTools"); ok {
-		t.Errorf("a plain chat with subagents off has --allowedTools: %q", args)
+	if v, _ := flag(args, "--allowedTools"); v != "mcp__board__get_usage" {
+		t.Errorf("a plain chat with subagents off has --allowedTools %q, want get_usage alone", v)
 	}
 	if v, _ := flag(args, "--append-system-prompt"); v != noSpawnSteering {
 		t.Errorf("--append-system-prompt of a plain chat with subagents off: %q", v)
@@ -182,8 +182,8 @@ func TestArgsSubProcessPlainParent(t *testing.T) {
 	} else if strings.Contains(v, "WHITEBOARD PROMPT") {
 		t.Errorf("plain-parent sub has whiteboard body: %q", v)
 	}
-	if _, ok := flag(args, "--allowedTools"); ok {
-		t.Errorf("plain-parent sub has --allowedTools: %q", args)
+	if v, _ := flag(args, "--allowedTools"); v != "mcp__board__get_usage" {
+		t.Errorf("plain-parent sub has --allowedTools %q, want get_usage alone", v)
 	}
 	checkCommon(t, args)
 }
@@ -205,6 +205,7 @@ func TestArgsNoMCPOmitsConfig(t *testing.T) {
 
 func checkAllowed(t *testing.T, args []string, want []boardtools.Tool, refuse []boardtools.Tool) {
 	t.Helper()
+	want = append(append([]boardtools.Tool{}, want...), boardtools.UsageTools...) // every process has get_usage
 	allowed, ok := flag(args, "--allowedTools")
 	if !ok {
 		t.Fatalf("--allowedTools missing: %q", args)
@@ -321,10 +322,20 @@ func pinned(session []string, model []string, allowed []boardtools.Tool, mcp, pr
 	if mcp != "" {
 		args = append(args, "--mcp-config", mcp)
 	}
-	if len(allowed) > 0 {
+	if mcp != "" { // every process with the board server has get_usage, between the board tools and the spawn family
 		var names []string
 		for _, tool := range allowed {
+			if !boardtools.IsSpawnFamily(tool.Name) {
+				names = append(names, "mcp__board__"+tool.Name)
+			}
+		}
+		for _, tool := range boardtools.UsageTools {
 			names = append(names, "mcp__board__"+tool.Name)
+		}
+		for _, tool := range allowed {
+			if boardtools.IsSpawnFamily(tool.Name) {
+				names = append(names, "mcp__board__"+tool.Name)
+			}
 		}
 		args = append(args, "--allowedTools", strings.Join(names, ","))
 	}

@@ -49,6 +49,11 @@ export function isStale(fetchedAt: string, now: number): boolean {
   return now - Date.parse(fetchedAt) > 10 * MIN;
 }
 
+/** "as of 3h ago" for a row whose own number is old (older than isStale says), else "": a passive update leaves the rows it did not carry as they were. */
+export function rowAge(limit: UsageLimit, now: number): string {
+  return limit.asOf && isStale(limit.asOf, now) ? `as of ${updatedAgo(limit.asOf, now)}` : "";
+}
+
 const ORDER: Record<string, number> = { session: 0, weekly_all: 1 };
 
 /** The session first, then the week for all models, then the rest in the order given. */

@@ -154,3 +154,39 @@ func (w usageStream) Write(p []byte) (int, error) {
 	w <- string(p)
 	return len(p), nil
 }
+
+func TestUsageReportMarksOwnAgentAgesRowsAndKeepsLastReadingOnFailure(t *testing.T) {
+	t.Parallel()
+	e := newRawEnv(t)
+	e.a.Agents = usable.NewWith(map[model.AgentKind]string{model.Claude: "claude", model.Codex: "codex", model.Pi: "pi"}, func(bin string) (string, error) { return bin, nil })
+	now := time.Now()
+	fail := false
+	e.s.Usage = map[model.AgentKind]UsageCheck{
+		model.Claude: func(context.Context, bool) (model.PlanUsage, error) {
+			return model.PlanUsage{Plan: true, FetchedAt: now, Limits: []model.UsageLimit{
+				{Kind: "session", Label: "Current session", Percent: 30, AsOf: now, ResetsAt: now.Add(2 * time.Hour)},
+				{Kind: "weekly_scoped", Label: "Current week (Fable)", Percent: 59, AsOf: now.Add(-3 * time.Hour), Active: true, ResetsAt: now.Add(40 * time.Minute)},
+			}}, nil
+		},
+		model.Codex: func(context.Context, bool) (model.PlanUsage, error) {
+			if fail {
+				return model.PlanUsage{}, errors.New("app server down")
+			}
+			return model.PlanUsage{Plan: true, FetchedAt: now, Limits: []model.UsageLimit{{Kind: "codex_primary", Label: "5h", Percent: 12}}}, nil
+		},
+	}
+	text := e.s.UsageReport(context.Background(), model.Claude)
+	for _, want := range []string{"(YOURS", "Current week (Fable): 59% used", "number from 3 h 0 min ago", "[BINDS NOW]", "5h: 12% used", "does not report plan limits"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("report lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Count(text, "YOURS") != 1 {
+		t.Errorf("own marked more than once:\n%s", text)
+	}
+	fail = true
+	text = e.s.UsageReport(context.Background(), model.Codex)
+	if !strings.Contains(text, "app server down") || !strings.Contains(text, "5h: 12% used") {
+		t.Errorf("failed check lacks reason or last reading:\n%s", text)
+	}
+}

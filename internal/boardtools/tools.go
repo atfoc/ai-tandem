@@ -217,6 +217,33 @@ var SpawnFamily = []Tool{
 	},
 }
 
+// UsageTools are the tools every chat's agent and every subagent has, with or without a board or
+// the spawn family.
+var UsageTools = []Tool{
+	{
+		Name: "get_usage",
+		Description: "Read plan usage: every agent and Claude account the app can start, with all its limits (the session window, the weekly windows, Cursor's buckets). " +
+			"Your own agent and account are marked YOURS; a worker of another agent or account would draw on that one instead. " +
+			"Each row gives the share used, when it resets, how old that number is, and which row BINDS NOW. " +
+			"What stops work is the binding row, not the largest number: a row from hours ago may be out of date, and the row that binds can be one that looks small. " +
+			"The call runs a check for each agent when the newest is older than a minute, and costs no tokens. " +
+			"If a check fails you get the last reading and the reason. Use it to plan how much work to start before you spawn subagents; " +
+			"if a plan limit is reached anyway, the app waits for the reset and carries the work on by itself.",
+		Schema:  obj(props{}),
+		Summary: "{}",
+	},
+}
+
+// IsUsageTool reports whether name is one of UsageTools.
+func IsUsageTool(name string) bool {
+	for _, t := range UsageTools {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 // An Agent is one agent the spawn family names: its kind, and the name the agent parameter's
 // description gives it ("Claude · Work" for a Claude account); "" shows no name, as for Claude
 // Code, Cursor, Codex and pi, which are named by their kinds alone.

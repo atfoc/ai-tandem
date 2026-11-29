@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resetIn, resetAt, limitTone, updatedAgo, isStale, sortLimits, tightestLimit, gaugeState, usedWords, usageCheckAt, type AgentPlan } from "../src/logic/usage.ts";
+import { resetIn, resetAt, limitTone, updatedAgo, isStale, sortLimits, tightestLimit, gaugeState, usedWords, usageCheckAt, rowAge, type AgentPlan } from "../src/logic/usage.ts";
 
 const now = Date.parse("2026-09-26T18:54:40Z");
 const at = (ms: number) => new Date(now + ms).toISOString();
@@ -95,4 +95,11 @@ test("foreground plan checks use the working, idle and turn-end intervals", () =
   assert.equal(next(true, true), now + MIN);
   assert.equal(next(true, true, false), Infinity);
   assert.equal(usageCheckAt({ foreground: true, working: false, turnEnded: false }), 0);
+});
+
+test("rowAge says a row's own number is old, and nothing for a new one", () => {
+  const row = (asOf?: string) => ({ kind: "weekly_scoped", label: "Week (Fable)", percent: 59, asOf });
+  assert.equal(rowAge(row(at(-3 * MIN)), now), "");
+  assert.equal(rowAge(row(at(-3 * 60 * MIN)), now), "as of 3h ago");
+  assert.equal(rowAge(row(undefined), now), "");
 });

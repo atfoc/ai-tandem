@@ -27,6 +27,7 @@ import (
 // paused. Its parent is handed nothing. c.mu held; what to close goes to aft.
 func (m *Manager) subTempFail(c *Chat, s *sub, ev agent.Event, out *outbox, aft *after) {
 	sid := s.meta.ID
+	limit := m.planLimitOf(s.meta.Kind, ev)
 	if d := s.carry; d != nil {
 		s.carry = nil
 		if !d.settled {
@@ -35,8 +36,14 @@ func (m *Manager) subTempFail(c *Chat, s *sub, ev agent.Event, out *outbox, aft 
 		}
 	}
 	n := 1
+	if limit.waits() {
+		n = 0 // a plan limit's wait spends no attempt
+	}
 	if w := s.retry; w != nil {
 		n = w.attempt + 1
+		if limit.waits() {
+			n = w.attempt
+		}
 		w.cancel(m.retryGate) // the slot of the attempt that failed
 		s.retry = nil
 	}
@@ -49,6 +56,17 @@ func (m *Manager) subTempFail(c *Chat, s *sub, ev agent.Event, out *outbox, aft 
 	// wait armed before does nothing.
 	s.bg.report(agent.Background{})
 
+	if limit.long {
+		reason := limit.errorText(ev.Error)
+		m.subErrorNote(c, s, reason, out)
+		m.pauseSub(c, s, reason, ev.Temporary, model.CauseLimitTooLong, true, out, aft)
+		m.logRetry(c.meta.ID, sid, "paused: plan limit resets too late to wait for: "+quoteErr(reason))
+		return
+	}
+	if limit.waits() {
+		m.subLimitWait(c, s, ev, n, limit, out)
+		return
+	}
 	if n > retryAttempts {
 		m.subErrorNote(c, s, ev.Error, out)
 		m.subNote(c, s, "muted", pausedNote(), out)

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kindLabel, pausedLine, retryLine, waitWords } from "../src/logic/retry.ts";
+import { kindLabel, limitLine, pausedLine, retryLine, waitWords } from "../src/logic/retry.ts";
 import type { Retry } from "../src/types.ts";
 
 const NOW = 1_000_000;
@@ -45,4 +45,13 @@ test("pausedLine: Paused, then why", () => {
   assert.equal(pausedLine({ errorKind: "login" }), "Paused · login failed");
   assert.equal(pausedLine({ errorKind: "rate_limit" }), "Paused · rate limited");
   assert.equal(pausedLine({}), "Paused · temporary error");
+});
+
+test("retryLine: an agent that waits for a plan limit says so and when it carries on", () => {
+  const at = new Date(2026, 0, 5, 14, 30).getTime();
+  const line = retryLine(r({ limit: true, kind: "rate_limit", at }), at - 60_000);
+  assert.match(line, /^Waiting for the usage limit · carries on at /);
+  assert.doesNotMatch(line, /of 4/);
+  assert.equal(limitLine(r({ limit: true, at }), at + 1), "Usage limit reset · carrying on");
+  assert.match(limitLine(r({ limit: true, at }), at - 3 * 24 * 3600_000), /carries on on /);
 });

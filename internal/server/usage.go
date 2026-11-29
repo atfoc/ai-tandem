@@ -44,13 +44,7 @@ func (s *Server) usageOverview(w http.ResponseWriter, r *http.Request) {
 	for i, kind := range kinds {
 		go func() {
 			result := usageResult{Agent: kind}
-			var usage model.PlanUsage
-			var err error
-			if get := s.usageFor(kind); get != nil {
-				usage, err = checkUsage(ctx, get, fresh)
-			} else {
-				usage = model.PlanUsage{Note: "This agent does not report plan limits."}
-			}
+			usage, err := s.readUsage(ctx, kind, fresh)
 			if err != nil {
 				result.Error = err.Error()
 			} else {
@@ -75,6 +69,32 @@ func (s *Server) usageOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, results)
+}
+
+// readUsage is one agent's check, or the note that it has no plan limits; a good answer is kept
+// as the last reading (lastUsage).
+func (s *Server) readUsage(ctx context.Context, kind model.AgentKind, fresh bool) (model.PlanUsage, error) {
+	get := s.usageFor(kind)
+	if get == nil {
+		return model.PlanUsage{Note: "This agent does not report plan limits."}, nil
+	}
+	usage, err := checkUsage(ctx, get, fresh)
+	if err == nil {
+		s.lastUsageMu.Lock()
+		if s.lastUsage == nil {
+			s.lastUsage = map[model.AgentKind]model.PlanUsage{}
+		}
+		s.lastUsage[kind] = usage
+		s.lastUsageMu.Unlock()
+	}
+	return usage, err
+}
+
+func (s *Server) lastReading(kind model.AgentKind) (model.PlanUsage, bool) {
+	s.lastUsageMu.Lock()
+	defer s.lastUsageMu.Unlock()
+	u, ok := s.lastUsage[kind]
+	return u, ok
 }
 
 func checkUsage(ctx context.Context, check UsageCheck, fresh bool) (model.PlanUsage, error) {

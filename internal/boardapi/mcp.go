@@ -87,6 +87,8 @@ type Relay struct {
 	// means an hour. Both are agent.ImageFiles' own.
 	ImageDir    string
 	ImageMaxAge time.Duration
+	// Usage answers get_usage for the caller's own agent kind; nil: the tool says it is not available.
+	Usage func(ctx context.Context, own model.AgentKind) string
 	// Away is the background editor that works on the boards no window holds, also on a board a window
 	// lost by not answering. Nil: there is none, and a board call that no window holds fails with
 	// NoClientText.
@@ -450,6 +452,7 @@ func (r *Relay) listedTools(token string) []map[string]any {
 	if caller.Meta.Board != "" {
 		tools = append(tools, boardtools.Tools...)
 	}
+	tools = append(tools, boardtools.UsageTools...)
 	if caller.MaySpawn() {
 		tools = append(tools, r.spawnListed(caller)...)
 	}
@@ -573,6 +576,14 @@ func (r *Relay) dispatch(token, name string, args json.RawMessage) ToolResult {
 		return errResult("this chat used the old board connection")
 	}
 	hasBoard := caller.Meta.Board != ""
+	if boardtools.IsUsageTool(name) {
+		if r.Usage == nil {
+			return errResult("plan usage is not available on this server")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+		return textResult(r.Usage(ctx, caller.Kind), false)
+	}
 	if boardtools.IsSpawnFamily(name) {
 		if !caller.MaySpawn() {
 			return errResult(caller.NoSpawnText(name))

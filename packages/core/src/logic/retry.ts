@@ -19,7 +19,16 @@ export function waitWords(ms: number): string {
 /** The line of an agent that is retried: "Retrying in 40 s · 2 of 4" while the attempt is due later, else
  *  "Retrying · 2 of 4" (it waits for its turn to start, or runs). now: unix ms. */
 export const retryLine = (r: Retry, now: number): string =>
-  r.at && r.at > now ? `Retrying in ${waitWords(r.at - now)} · ${r.attempt} of ${r.of}` : `Retrying · ${r.attempt} of ${r.of}`;
+  r.limit ? limitLine(r, now) : r.at && r.at > now ? `Retrying in ${waitWords(r.at - now)} · ${r.attempt} of ${r.of}` : `Retrying · ${r.attempt} of ${r.of}`;
+
+/** The line of an agent that waits for a plan limit to reset: "Waiting for the usage limit · carries on at 03:10". */
+export function limitLine(r: Retry, now: number): string {
+  if (!r.at || r.at <= now) return "Usage limit reset · carrying on";
+  const d = new Date(r.at);
+  const sameDay = d.toDateString() === new Date(now).toDateString();
+  const when = sameDay ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : d.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  return `Waiting for the usage limit · carries on ${sameDay ? "at" : "on"} ${when}`;
+}
 
 /** The line of a paused subagent: "Paused · login failed". */
 export const pausedLine = (sa: Pick<Subagent, "errorKind">): string => `Paused · ${kindLabel(sa.errorKind)}`;

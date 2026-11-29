@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/aliases"
@@ -54,6 +55,9 @@ type Server struct {
 	// come and go while the server runs. It returns the kind's usage call, or nil when the kind
 	// has none. nil = no kind beyond Usage's has usage.
 	UsageFor func(model.AgentKind) UsageCheck
+
+	lastUsageMu sync.Mutex
+	lastUsage   map[model.AgentKind]model.PlanUsage // each agent's last good check, for get_usage when a check fails
 	// Aliases are the Claude accounts' calls (aliases.go); nil = this server has none, and their
 	// routes answer 501.
 	Aliases AliasAPI
@@ -1048,6 +1052,19 @@ func (s *Server) routes() *routeMux {
 	mux.HandleFunc("POST /api/chats/{id}/interrupt", func(w http.ResponseWriter, r *http.Request) {
 		if err := a.Chats.InterruptOf(r.PathValue("id"), branchOf(r)); err != nil {
 			fail(w, err, http.StatusInternalServerError)
+			return
+		}
+		ok(w)
+	})
+	// Try now: ends the wait of a chat's agent, or of its subagent (?sid=), for a plan limit or between
+	// retries, and starts its attempt at once.
+	mux.HandleFunc("POST /api/chats/{id}/retry-now", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.Chats.RetryNow(r.PathValue("id"), branchOf(r), r.URL.Query().Get("sid")); err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, chats.ErrNotWaiting) || errors.Is(err, chats.ErrNoSubagent) {
+				status = http.StatusConflict
+			}
+			fail(w, err, status)
 			return
 		}
 		ok(w)

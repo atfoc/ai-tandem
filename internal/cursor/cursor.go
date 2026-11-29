@@ -814,7 +814,7 @@ func (p *proc) boardMCPCall(tc toolCall) (string, json.RawMessage, bool) {
 	if json.Unmarshal(tc.RawInput, &in) != nil || in.ProviderIdentifier != "board" {
 		return "", nil, false
 	}
-	if !(boardtools.IsTool(in.ToolName) || boardtools.IsSpawnFamily(in.ToolName)) {
+	if !(boardtools.IsTool(in.ToolName) || boardtools.IsSpawnFamily(in.ToolName) || boardtools.IsUsageTool(in.ToolName)) {
 		return "", nil, false
 	}
 	args := in.Args
@@ -991,7 +991,7 @@ func (p *proc) onRequest(id json.RawMessage, method string, params json.RawMessa
 	}
 	if tool, _, ok := p.boardMCPCall(tc); ok {
 		// Spawn-family whenever MCP is attached; board tools only with board extras.
-		if (boardtools.IsSpawnFamily(tool) && p.o.MCP != nil) || (boardtools.IsTool(tool) && p.o.BoardID != "") {
+		if ((boardtools.IsSpawnFamily(tool) || boardtools.IsUsageTool(tool)) && p.o.MCP != nil) || (boardtools.IsTool(tool) && p.o.BoardID != "") {
 			p.conn.Reply(id, selected(allow), nil)
 			return
 		}

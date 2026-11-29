@@ -29,7 +29,7 @@ var l5Table = []string{
 	"GET /api/chats/{id}", "GET /api/chats/{id}/items", "GET /api/chats/{id}/tree", "GET /api/chats/{id}/context",
 	"GET /api/chats/{id}/subagents/{sid}/items",
 	"PATCH /api/chats/{id}",
-	"POST /api/chats/{id}/messages", "POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/permission", "POST /api/chats/{id}/open",
+	"POST /api/chats/{id}/messages", "POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/retry-now", "POST /api/chats/{id}/permission", "POST /api/chats/{id}/open",
 	"DELETE /api/chats/{id}/queue/{prompt}", "POST /api/chats/{id}/queue/resume",
 	"PUT /api/chats/{id}/label", "PUT /api/chats/{id}/draft",
 	"POST /api/chats/{id}/images", "GET /api/chats/{id}/images/{image}",
@@ -202,6 +202,7 @@ func TestLevel5TableRoutesServeAClient(t *testing.T) {
 	ask("POST /api/chats/{id}/queue/resume", chat, "", nil, 200, done)
 	ask("POST /api/chats/{id}/permission", chat, "", `{"requestId":"p1","allow":true}`, 400, "no longer open")
 	ask("POST /api/chats/{id}/interrupt", chat, "", nil, 200, done)
+	ask("POST /api/chats/{id}/retry-now", chat, "", nil, 409, "nothing is waiting")
 	ask("PUT /api/chats/{id}/label", chat, "", `{"branch":"main","item":0,"text":"first"}`, 200, `"labels":[{`)
 	ask("POST /api/chats/{id}/open", chat, "?branch=main", nil, 200, done)
 	ask("POST /api/chats/{id}/fork", chat, "", `{}`, 400, `{"error":"at is missing"}`)

@@ -185,7 +185,7 @@ func TestToolsList(t *testing.T) {
 	e := newEnv(t)
 	_, out := e.mcp(e.token, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
 	tools := out["result"].(map[string]any)["tools"].([]any)
-	want := append(append([]boardtools.Tool{}, boardtools.Tools...), boardtools.SpawnFamily...)
+	want := append(append(append([]boardtools.Tool{}, boardtools.Tools...), boardtools.UsageTools...), boardtools.SpawnFamily...)
 	if len(tools) != len(want) || len(boardtools.Tools) != 8 {
 		t.Fatalf("%d tools, boardtools.Tools=%d", len(tools), len(boardtools.Tools))
 	}

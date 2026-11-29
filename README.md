@@ -52,7 +52,21 @@ board. Either way you pick the agent, its model, the effort, and the folder it w
   click opens the context breakdown and shows available plan limits for Claude Code, Cursor and
   Codex. Codex reports input and output token counts. The sidebar gauge shows the tightest limit
   on this computer. Open it or choose **Plan usage** in Settings to see every agent’s limits and
-  reset times on connected servers.
+  reset times on connected servers. Every row says how old its own number is: a number the agent
+  sent on its own during a turn updates only the rows it carried, so a row from a check hours ago
+  shows as “as of 3h ago”.
+- **Agents read usage and wait out a plan limit.** Every chat’s agent and every subagent has the
+  board tool `get_usage`: every agent and Claude account with each limit’s share used, reset
+  time, age and which limit binds now (it runs a check when the newest is older than a minute; a
+  failed check answers with the last reading and the reason). When a turn of a chat or subagent
+  fails at a plan limit and the reset of the binding limit is known, the app does not spend its
+  retries: it shows “Waiting for the usage limit” with the time, waits for the reset plus 30
+  seconds and carries on, also after the server restarts. Stop cancels the wait; `POST
+  /api/chats/{id}/retry-now` (with `?sid=` for a subagent) tries at once. A reset more than 12
+  hours away is not waited for: a subagent is paused and a chat’s turn ends, with the reset time
+  in the message. The reset time comes from the agent’s plan usage that the app holds (Claude and
+  Codex); Cursor and pi report none when a limit is reached, so for them, and when no reset is
+  known, retries go on as for any temporary error.
 - **Several chats at once.** Chats keep working while you look at another one. The sidebar marks
   the ones that are working, and drafts of unsent messages are kept.
 

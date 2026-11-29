@@ -196,3 +196,18 @@ func (u *accountsUsage) cache(kind model.AgentKind) *agent.UsageCache {
 	}
 	return c
 }
+
+// binding is when the plan limit that binds kind resets (agent.UsageCache.Binding), from the
+// usage the app already holds; a kind with no usage, or that is not an account, answers zero.
+func (u *accountsUsage) binding(kind model.AgentKind) (time.Time, string) {
+	if u == nil || !model.IsAlias(kind) {
+		return time.Time{}, ""
+	}
+	u.mu.Lock()
+	c := u.caches[kind]
+	u.mu.Unlock()
+	if c == nil {
+		return time.Time{}, ""
+	}
+	return c.Binding()
+}

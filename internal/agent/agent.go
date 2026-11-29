@@ -202,7 +202,12 @@ type Event struct {
 	// Temporary, EvTurnEnd with Error: the error can pass (see Temporary); "" = not temporary, or
 	// not known. Never set with Aborted.
 	Temporary Temporary
-	Point     string // EvTurnEnd: the provider's fork-point id for the end of this turn; "" = none
+	// ResetsAt, EvTurnEnd with Temporary TempRate: when the plan limit the turn reached resets, if
+	// the agent says so in its error; zero = not known (the app then reads it from the agent's
+	// plan usage). LimitLabel names that limit when known.
+	ResetsAt   time.Time
+	LimitLabel string
+	Point      string // EvTurnEnd: the provider's fork-point id for the end of this turn; "" = none
 	// SelfBegun, EvTurnEnd: the agent began this turn itself, not with a message it was sent
 	// (Claude, when a background command or task of its own ended). A message sent meanwhile is
 	// not known to have been read in it. Only Claude reports it; pi and Cursor begin no turn

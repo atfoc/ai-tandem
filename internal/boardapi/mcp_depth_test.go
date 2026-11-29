@@ -51,10 +51,10 @@ func TestDepthOffListsAndRunsNoSpawnFamily(t *testing.T) {
 	plain, plainTok := e.createPlain()
 	e.limits(0, 100, e.chat, plain)
 
-	if got := e.listNames(e.token); !joinEq(got, namesOf(boardtools.Tools)) {
+	if got := e.listNames(e.token); !joinEq(got, append(namesOf(boardtools.Tools), namesOf(boardtools.UsageTools)...)) {
 		t.Fatalf("a board chat with subagents off is listed %v", got)
 	}
-	if got := e.listNames(plainTok); len(got) != 0 {
+	if got := e.listNames(plainTok); !joinEq(got, namesOf(boardtools.UsageTools)) {
 		t.Fatalf("a plain chat with subagents off is listed %v", got)
 	}
 	for _, tok := range []string{e.token, plainTok} {
@@ -127,7 +127,7 @@ func TestDepthTwoSubagentHasTheSpawnFamily(t *testing.T) {
 	one := e.claude.last(t).opts
 	oneSID := e.subs(e.chat)[0].ID
 
-	if got := e.listNames(one.MCP.Token); !joinEq(got, append(namesOf(boardtools.Tools), namesOf(boardtools.SpawnFamily)...)) {
+	if got := e.listNames(one.MCP.Token); !joinEq(got, append(append(namesOf(boardtools.Tools), namesOf(boardtools.UsageTools)...), namesOf(boardtools.SpawnFamily)...)) {
 		t.Fatalf("a subagent at level 1 of 2 is listed %v", got)
 	}
 	var family []map[string]any
@@ -166,7 +166,7 @@ func TestDepthTwoSubagentHasTheSpawnFamily(t *testing.T) {
 	}
 
 	// The deepest level: board tools alone, and every call of the family refused with the reason.
-	if got := e.listNames(two.MCP.Token); !joinEq(got, namesOf(boardtools.Tools)) {
+	if got := e.listNames(two.MCP.Token); !joinEq(got, append(namesOf(boardtools.Tools), namesOf(boardtools.UsageTools)...)) {
 		t.Fatalf("a subagent at level 2 of 2 is listed %v", got)
 	}
 	for _, name := range namesOf(boardtools.SpawnFamily) {
@@ -252,10 +252,10 @@ func TestNestedChainPerKind(t *testing.T) {
 			if seen["middle spawn"] != "" {
 				t.Fatalf("the subagent's spawn was refused: %q", seen["middle spawn"])
 			}
-			if got := seen["middle tools"]; got != strings.Join(namesOf(boardtools.SpawnFamily), ",") {
+			if got := seen["middle tools"]; got != strings.Join(append(namesOf(boardtools.UsageTools), namesOf(boardtools.SpawnFamily)...), ",") {
 				t.Fatalf("the middle subagent was listed %q", got)
 			}
-			if got := seen["leaf tools"]; got != "" {
+			if got := seen["leaf tools"]; got != "get_usage" {
 				t.Fatalf("the leaf was listed %q", got)
 			}
 			if got := seen["leaf spawn"]; got != "spawn_subagent is not available to a subagent at level 2: this chat's subagent depth is 2" {

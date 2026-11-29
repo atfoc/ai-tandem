@@ -31,10 +31,16 @@ func retryLeftChat(c *Chat) bool {
 // note, StatusRetrying, c.retry for the next attempt (1, or the running one's + 1), the timer, the
 // carry's results back to owed with no attempt counted and no hold, the log. It returns the process
 // to close (dropProcess), for the caller to close once it has unlocked. c.mu held.
-func (m *Manager) chatTempFail(c *Chat, ev agent.Event, out *outbox) agent.Agent {
+func (m *Manager) chatTempFail(c *Chat, ev agent.Event, limit planLimit, out *outbox) agent.Agent {
 	attempt := 1
+	if limit.waits() {
+		attempt = 0 // a plan limit's wait spends no attempt
+	}
 	if w := c.retry; w != nil {
 		attempt = w.attempt + 1
+		if limit.waits() {
+			attempt = w.attempt
+		}
 		w.cancel(m.retryGate) // the slot of the attempt that failed
 	}
 	if d := c.carry; d != nil {
@@ -43,6 +49,9 @@ func (m *Manager) chatTempFail(c *Chat, ev agent.Event, out *outbox) agent.Agent
 			// The results were not received, and no attempt of theirs failed: the retry carries them.
 			m.unreceived(c, d, false, false, out)
 		}
+	}
+	if limit.waits() {
+		return m.chatLimitWait(c, ev, attempt, limit, out)
 	}
 	wait := m.retryJitter(m.retryWaits[attempt-1])
 	w := &retryWait{attempt: attempt, kind: ev.Temporary, reason: ev.Error, at: m.now().Add(wait)}
@@ -217,10 +226,14 @@ func (m *Manager) chatRetryRefused(c *Chat, w *retryWait, d *carry, err error) {
 
 // chatRetryGaveUp is the end of the last attempt, whose failure the caller applied as any failed
 // turn: the gave-up note, the retry cleared, the log. c.mu held.
-func (m *Manager) chatRetryGaveUp(c *Chat, ev agent.Event, out *outbox) {
+func (m *Manager) chatRetryGaveUp(c *Chat, ev agent.Event, tooLong bool, out *outbox) {
 	if w := c.retry; w != nil {
 		w.cancel(m.retryGate)
 		c.retry = nil
+	}
+	if tooLong {
+		m.logRetry(c.meta.ID, "", "plan limit resets too late to wait for: "+quoteErr(ev.Error))
+		return // the error note of the turn names the reset
 	}
 	out.emitItems(c, c.tr.AddNote("muted", gaveUpNote()))
 	m.logRetry(c.meta.ID, "", fmt.Sprintf("gave up after %d attempts (%s): %s", retryAttempts, ev.Temporary, quoteErr(ev.Error)))

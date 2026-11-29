@@ -247,6 +247,12 @@ func serve(o options) {
 	cm = chats.New(chats.Deps{Store: st, Bridge: br, Boards: bs, DefaultCwd: o.cwd, Agents: agents,
 		Accounts: accounts, Preview: true,
 		MCPURL: boardapi.Endpoint(mcpBoundPort), ImageWait: waits.images, RetryFirst: waits.retry,
+		LimitReset: func(kind model.AgentKind) (time.Time, string) {
+			if cache := usageCaches[kind]; cache != nil {
+				return cache.Binding()
+			}
+			return accountUsage.binding(kind)
+		},
 		Namers: map[model.AgentKind]chats.Namer{
 			model.Claude: chats.ClaudeNamer{Bin: o.claudeBin},
 			model.Cursor: chats.ClaudeNamer{Bin: o.claudeBin},
@@ -347,6 +353,7 @@ func serve(o options) {
 	for kind, cache := range usageCaches {
 		srv.Usage[kind] = cache.Get
 	}
+	relay.Usage = srv.UsageReport
 	if svc != nil {
 		srv.Aliases = svc
 		srv.UsageFor = accountUsage.For
@@ -387,6 +394,7 @@ func serve(o options) {
 			log.Printf("control socket: %v", err)
 		}
 	}()
+	go cm.ResumeLimitWaits() // the plan-limit waits a restart cut go on without anyone opening the chat (the MCP listener serves above)
 	go onSignal(stopAsked, func() {
 		br.StopAndFlush(2 * time.Second) // the clients write pending board changes, the headless writer's too
 		hm.Close()                       // then it ends

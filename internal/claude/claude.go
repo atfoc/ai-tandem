@@ -218,6 +218,9 @@ func allowedMCPTools(o agent.SpawnOptions) []string {
 			names = append(names, "mcp__board__"+t.Name)
 		}
 	}
+	for _, t := range boardtools.UsageTools {
+		names = append(names, "mcp__board__"+t.Name)
+	}
 	if !o.NoSpawn {
 		for _, t := range boardtools.SpawnFamily {
 			names = append(names, "mcp__board__"+t.Name)

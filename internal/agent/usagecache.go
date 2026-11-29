@@ -101,6 +101,7 @@ func (c *UsageCache) startLocked(now func() time.Time) *usageRun {
 			if u.FetchedAt.IsZero() { // Fetch may know when its numbers are from
 				u.FetchedAt = c.lastAt
 			}
+			stampRows(u.Limits, u.FetchedAt)
 			c.last = &u
 		}
 		r.u, r.err = u, err
@@ -121,7 +122,9 @@ func (c *UsageCache) Update(u model.PlanUsage) model.PlanUsage {
 			return *c.last
 		}
 		limits := append([]model.UsageLimit(nil), c.last.Limits...)
+		stampRows(limits, c.last.FetchedAt) // rows kept from before keep their own time
 		for _, l := range u.Limits {
+			l.AsOf = u.FetchedAt
 			found := false
 			for i := range limits {
 				if limits[i].Kind == l.Kind {
@@ -142,6 +145,34 @@ func (c *UsageCache) Update(u model.PlanUsage) model.PlanUsage {
 			u.Note = c.last.Note
 		}
 	}
+	stampRows(u.Limits, u.FetchedAt)
 	c.last = &u
 	return u
+}
+
+// stampRows gives the rows that have no time of their own the time of the reading they came in.
+func stampRows(limits []model.UsageLimit, at time.Time) {
+	for i := range limits {
+		if limits[i].AsOf.IsZero() {
+			limits[i].AsOf = at
+		}
+	}
+}
+
+// Binding is when the plan limit that binds now resets, and its label, from the last result held
+// (a check or a passive update); nothing is run. A limit binds when it is marked active or has
+// no share left; with several, the one that resets last, since work waits for all of them. A zero
+// time: nothing binds, or its reset is not known.
+func (c *UsageCache) Binding() (resetsAt time.Time, label string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.last == nil {
+		return time.Time{}, ""
+	}
+	for _, l := range c.last.Limits {
+		if (l.Active || l.Percent >= 100) && l.ResetsAt.After(resetsAt) {
+			resetsAt, label = l.ResetsAt, l.Label
+		}
+	}
+	return resetsAt, label
 }

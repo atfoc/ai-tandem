@@ -153,3 +153,41 @@ func TestPassiveUsageMergesAndLaterCheckReplacesIt(t *testing.T) {
 		t.Fatalf("fresh usage: %+v, %v", got, err)
 	}
 }
+
+func TestPassiveUsageMovesOnlyTheRowsItCarried(t *testing.T) {
+	now := cacheNow
+	c := &UsageCache{TTL: time.Minute, Now: func() time.Time { return now }}
+	c.Fetch = func() (model.PlanUsage, error) {
+		return model.PlanUsage{Plan: true, Limits: []model.UsageLimit{
+			{Kind: "session", Percent: 10},
+			{Kind: "weekly_all", Percent: 20},
+			{Kind: "weekly_scoped", Percent: 59},
+		}}, nil
+	}
+	if _, err := c.Get(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	checked := now
+	now = now.Add(time.Hour)
+	got := c.Update(model.PlanUsage{Plan: true, FetchedAt: now, Limits: []model.UsageLimit{{Kind: "session", Percent: 30}, {Kind: "weekly_all", Percent: 21}}})
+	if len(got.Limits) != 3 {
+		t.Fatalf("merged: %+v", got)
+	}
+	for _, l := range got.Limits {
+		want := now
+		if l.Kind == "weekly_scoped" {
+			want = checked
+		}
+		if !l.AsOf.Equal(want) {
+			t.Errorf("%s as of %v, want %v", l.Kind, l.AsOf, want)
+		}
+	}
+	// A second passive update must not move the scoped row either.
+	now = now.Add(time.Hour)
+	got = c.Update(model.PlanUsage{Plan: true, FetchedAt: now, Limits: []model.UsageLimit{{Kind: "session", Percent: 31}}})
+	for _, l := range got.Limits {
+		if l.Kind == "weekly_scoped" && !l.AsOf.Equal(checked) {
+			t.Errorf("scoped row moved to %v", l.AsOf)
+		}
+	}
+}

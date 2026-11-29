@@ -737,6 +737,10 @@ func TestTableRoutesServeAnAPIClient(t *testing.T) {
 		t.Fatalf("the subagent's items: %v", got)
 	}
 	call("POST /api/chats/{id}/interrupt", nil)
+	called["POST /api/chats/{id}/retry-now"] = true // nothing waits: 409
+	if status, out := x.Do("POST", path+"/retry-now", nil); status != 409 {
+		t.Fatalf("retry-now of a chat that waits for nothing: %d %s", status, out)
+	}
 	reply(t, &a.fakeAgent, "done again", "p2")
 	if got := call("POST /api/chats/{id}/fork", obj{"branch": "main", "at": 3}); got["forkedFrom"] != chat1 {
 		t.Fatalf("the fork: %v", got)

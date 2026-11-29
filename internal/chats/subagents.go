@@ -37,6 +37,9 @@ type sub struct {
 	// importAtLoad says the load of the chat ended the run of this Git worker: its import starts
 	// once the load is done (startLoadImports). A copy of a chat never starts it.
 	importAtLoad bool
+	// limitHeld says the server is stopping while s waits for a plan limit: it keeps its record
+	// and is not stopped (limitwait.go).
+	limitHeld bool
 }
 
 var ErrNoSubagent = errors.New("no such subagent")
@@ -75,7 +78,10 @@ func (m *Manager) loadSubs(c *Chat) (cut []*sub) {
 		if sa.Tool != "" {
 			c.subByTool[sa.Tool] = sa.ID
 		}
-		if sa.Status == model.SubRunning && sa.Retry != (model.Retry{}) {
+		if sa.Status == model.SubRunning && sa.Retry.Limit && sa.Kind != "" && sa.Session != "" {
+			// It waited for a plan limit to reset when the server stopped: the wait goes on.
+			m.rearmSubLimit(c, s)
+		} else if sa.Status == model.SubRunning && sa.Retry != (model.Retry{}) {
 			// It waited between attempts, or was in one, when the server stopped: it was doing no work
 			// that a stop loses, and its session is kept. Paused, it is for its parent to resume.
 			s.meta.Status, s.meta.Ended, s.meta.Waiting, s.meta.BgWaiting = model.SubPaused, m.nowMs(), false, false
@@ -290,6 +296,9 @@ func (m *Manager) stopRunningSubs(c *Chat, out *outbox, appOnly bool, why subEnd
 			continue
 		}
 		if appOnly && !s.app {
+			continue
+		}
+		if s.limitHeld {
 			continue
 		}
 		if ag, _ := m.stopSub(c, s, why, out); ag != nil {

@@ -56,6 +56,10 @@ type Deps struct {
 	// RetryFirst is the first pause of the retry schedule (retry.go); 0 = the production 20 s.
 	// Only a test sets it (cmd's AIWB_TEST_WAITS retry=).
 	RetryFirst time.Duration
+	// LimitReset reads when the plan limit that binds agent kind resets, and its name, from the
+	// last plan usage the app holds in memory (limitwait.go); zero time = not known. nil = never
+	// known: only an error that says so gives a reset.
+	LimitReset func(kind model.AgentKind) (resetsAt time.Time, label string)
 }
 
 type Manager struct {
@@ -87,6 +91,10 @@ type Manager struct {
 	retryJitter func(time.Duration) time.Duration
 	retryGate   *retryGate
 	retryLog    func(string)
+	// limitMargin is how long after a plan limit's reset the wait for it ends, limitBound the
+	// longest wait that is waited out (limitwait.go). Tests lower them.
+	limitMargin time.Duration
+	limitBound  time.Duration
 
 	// extrasMu protects extras, extraBySID and used. Never take Chat.mu while holding extrasMu
 	// (issue/revoke run with Chat.mu then extrasMu).
@@ -301,6 +309,8 @@ func New(d Deps) *Manager {
 		retryJitter:  defaultJitter,
 		retryGate:    newRetryGate(retryGateLimit, retryGateHold),
 		retryLog:     func(s string) { log.Print(s) },
+		limitMargin:  limitMargin,
+		limitBound:   limitBound,
 	}
 }
 
@@ -522,6 +532,8 @@ func view(c *Chat) model.ChatView {
 		st, tool = c.tr.Status()
 	case c.errText != "":
 		st = model.StatusError
+	case c.meta.LimitWait != nil:
+		st = model.StatusRetrying // waits for a plan limit; the load goes on with the wait
 	case c.interrupted:
 		st = model.StatusStopped
 	default:
@@ -537,6 +549,8 @@ func view(c *Chat) model.ChatView {
 	v.SubsRunning, v.SubsOwed = n.running, n.owed
 	if c.retry != nil {
 		v.Retry = c.retry.model()
+	} else if c.tr == nil && c.meta.LimitWait != nil {
+		v.Retry = *c.meta.LimitWait
 	}
 	return v
 }
@@ -577,6 +591,7 @@ func (m *Manager) save(c *Chat) error {
 
 // writeMeta writes chat.json, also for an unlisted chat. c.mu held.
 func (m *Manager) writeMeta(c *Chat) error {
+	m.syncLimitMeta(c)
 	return store.WriteJSONAtomic(filepath.Join(m.chatDir(c.meta.ID), "chat.json"), c.meta, 0o600)
 }
 
@@ -616,6 +631,7 @@ func (m *Manager) trOf(c *Chat, out *outbox) (*transcript.Transcript, error) {
 		out.emitChat(c)
 	}
 	m.loadSubs(c)
+	m.rearmChatLimit(c)
 	m.startLoadImports(c) // the Git workers whose runs the restart ended are imported (gitimport.go)
 	// Load closed the permission requests the file had open (the app was closed over them).
 	if err := tr.Flush(false); err != nil {
@@ -1404,7 +1420,16 @@ func (m *Manager) pump(c *Chat, ag agent.Agent, gen int) {
 		// note, no hold, and the turn goes on across the attempts (TurnActive stays set). failed
 		// keeps the event as it was.
 		temp := ev.Kind == agent.EvTurnEnd && !ev.Aborted && ev.Error != "" && ev.Temporary != ""
-		retried := temp && retryLeftChat(c)
+		// A plan limit with a known reset is waited out without spending attempts, or, when the
+		// reset is too far off, ends the turn with an error that names it (limitwait.go).
+		var limit planLimit
+		if temp {
+			limit = m.planLimitOf(c.meta.Agent, ev)
+			if limit.long {
+				ev.Error = limit.errorText(ev.Error)
+			}
+		}
+		retried := temp && !limit.long && (limit.waits() || retryLeftChat(c))
 		failed := ev
 		if retried {
 			ev.Error, ev.Temporary = "", ""
@@ -1496,9 +1521,9 @@ func (m *Manager) pump(c *Chat, ag agent.Agent, gen int) {
 			toClose = append(toClose, dropProcess(c))
 		}
 		if retried {
-			toClose = append(toClose, m.chatTempFail(c, failed, &out))
+			toClose = append(toClose, m.chatTempFail(c, failed, limit, &out))
 		} else if temp {
-			m.chatRetryGaveUp(c, failed, &out)
+			m.chatRetryGaveUp(c, failed, limit.long, &out)
 		}
 		if st, _ := c.tr.Status(); !wasInTurn && inTurn(c) && st != model.StatusApproval && !c.meta.TurnActive {
 			// A turn the agent started by itself (Claude, when a background subagent finishes). A
@@ -2651,7 +2676,12 @@ func (m *Manager) Shutdown() {
 		// turn may start now, so its parent is not told.
 		var aft after
 		for _, s := range c.subs {
-			if w := s.retry; w != nil && s.app && s.meta.Status == model.SubRunning {
+			if w := s.retry; w != nil && w.limit && s.app && s.meta.Status == model.SubRunning {
+				// It waits for a plan limit: the wait goes on after the next start (limitwait.go).
+				w.cancel(m.retryGate)
+				s.retry, s.limitHeld = nil, true
+				m.saveSub(c, s)
+			} else if w != nil && s.app && s.meta.Status == model.SubRunning {
 				m.cancelSubRetry(c, s, "shutdown")
 				m.pauseSub(c, s, w.reason, w.kind, model.CauseRetryingAtStop, false, &out, &aft)
 			}

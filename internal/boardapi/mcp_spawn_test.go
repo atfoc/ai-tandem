@@ -156,14 +156,14 @@ func TestToolsListMatrix(t *testing.T) {
 	if got := namesOf(boardtools.SpawnFamily); !joinEq(got, []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent"}) {
 		t.Fatalf("spawn family %v, want spawn_subagent, stop_subagent, list_subagent_models and resume_subagent alone", got)
 	}
-	boardSpawn := append(namesOf(boardtools.Tools), namesOf(boardtools.SpawnFamily)...)
+	boardSpawn := append(append(namesOf(boardtools.Tools), namesOf(boardtools.UsageTools)...), namesOf(boardtools.SpawnFamily)...)
 
 	if got := e.listNames(e.token); !joinEq(got, boardSpawn) {
 		t.Fatalf("board chat agent: %v, want %v", got, boardSpawn)
 	}
 
 	_, plainTok := e.createPlain()
-	if got := e.listNames(plainTok); !joinEq(got, namesOf(boardtools.SpawnFamily)) {
+	if got := e.listNames(plainTok); !joinEq(got, append(namesOf(boardtools.UsageTools), namesOf(boardtools.SpawnFamily)...)) {
 		t.Fatalf("plain chat agent: %v", got)
 	}
 
@@ -173,7 +173,7 @@ func TestToolsListMatrix(t *testing.T) {
 	}
 	boardSid := receiptSid(t, text)
 	boardExtra := e.claude.last(t).opts.MCP.Token
-	if got := e.listNames(boardExtra); !joinEq(got, namesOf(boardtools.Tools)) {
+	if got := e.listNames(boardExtra); !joinEq(got, append(namesOf(boardtools.Tools), namesOf(boardtools.UsageTools)...)) {
 		t.Fatalf("board-parent sub: %v", got)
 	}
 
@@ -182,7 +182,7 @@ func TestToolsListMatrix(t *testing.T) {
 		t.Fatalf("plain spawn %q isErr=%v status=%d", text, isErr, status)
 	}
 	plainExtra := e.claude.last(t).opts.MCP.Token
-	if got := e.listNames(plainExtra); len(got) != 0 {
+	if got := e.listNames(plainExtra); !joinEq(got, namesOf(boardtools.UsageTools)) {
 		t.Fatalf("plain-parent sub: %v", got)
 	}
 
@@ -225,13 +225,13 @@ func TestToolsListArchivedAndLegacy(t *testing.T) {
 		}
 	}
 	// Another chat is not affected, and the listing comes back with the chat.
-	if got := e.listNames(plainTok); !joinEq(got, namesOf(boardtools.SpawnFamily)) {
+	if got := e.listNames(plainTok); !joinEq(got, append(namesOf(boardtools.UsageTools), namesOf(boardtools.SpawnFamily)...)) {
 		t.Fatalf("plain chat next to an archived one: %v", got)
 	}
 	if err := e.relay.Chats.SetArchive(e.chat, model.Archive{}); err != nil {
 		t.Fatal(err)
 	}
-	if got := e.listNames(e.token); len(got) != len(boardtools.Tools)+len(boardtools.SpawnFamily) {
+	if got := e.listNames(e.token); len(got) != len(boardtools.Tools)+len(boardtools.UsageTools)+len(boardtools.SpawnFamily) {
 		t.Fatalf("after unarchive: %v", got)
 	}
 
