@@ -596,3 +596,12 @@ func (a *App) emptyGroups(gone map[string]bool, to string, deleteContents bool) 
 	}
 	return nil
 }
+
+// SetRemoveWorkerClones sets the switch that removes a Git worker's clone once its chat is deleted and
+// its branches were imported (model.Settings).
+func (a *App) SetRemoveWorkerClones(on bool) error {
+	return a.St.Update(func(s *model.State) error {
+		s.Settings.RemoveWorkerClones = on
+		return nil
+	})
+}

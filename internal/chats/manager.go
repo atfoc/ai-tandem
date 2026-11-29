@@ -66,6 +66,12 @@ type Manager struct {
 	naming   sync.WaitGroup   // the auto namer goroutines Send starts
 	handoffs sync.WaitGroup   // the deliveries of subagent results being given to an agent (handOff)
 	now      func() time.Time // the clock subagents' times come from; tests replace it
+
+	importMu sync.Mutex     // one import of a Git worker's branches at a time, for the server (gitimport.go)
+	imports  sync.WaitGroup // the imports of Git workers' branches under way (startImport)
+	// importClone makes the import of a Git worker's branches; nil = gitworker.Import. A test replaces it.
+	importClone func(appRoot string, b model.GitWorkspace, sid string) (model.GitImport, error)
+
 	// subQuietWait is how long a subagent's process may stay silent before results it was handed
 	// during a turn of its own count as read in that turn (the constant of that name; tests lower it).
 	subQuietWait time.Duration
@@ -610,6 +616,7 @@ func (m *Manager) trOf(c *Chat, out *outbox) (*transcript.Transcript, error) {
 		out.emitChat(c)
 	}
 	m.loadSubs(c)
+	m.startLoadImports(c) // the Git workers whose runs the restart ended are imported (gitimport.go)
 	// Load closed the permission requests the file had open (the app was closed over them).
 	if err := tr.Flush(false); err != nil {
 		log.Printf("chats: flush %s: %v", c.meta.ID, err)
@@ -2539,6 +2546,10 @@ func (m *Manager) remove(id string) error {
 		m.StopPreviewsForChat(id)
 	}
 	m.closeImages(top) // its images go with the folder: nothing is written there from here on
+	// The clones of its Git workers go with it when the switch of Settings says so. Those whose
+	// imports are still to come are removed by the import (importWorker). They are read before the
+	// folder goes: an unloaded chat's records are only there.
+	clones := m.workerClonesOf(append([]*Chat{top}, branches...))
 	if err := os.RemoveAll(m.chatDir(id)); err != nil {
 		return err
 	}
@@ -2546,6 +2557,9 @@ func (m *Manager) remove(id string) error {
 	top.goneMu.Lock() // what is still queued for the chat is dropped from here on (see cast)
 	m.Bridge.SendChat(id, map[string]any{"type": "chat_removed", "id": id})
 	top.goneMu.Unlock()
+	for _, b := range clones {
+		removeClone(m.Store.P.Root, b)
+	}
 	return nil
 }
 
@@ -2652,6 +2666,7 @@ func (m *Manager) Shutdown() {
 		m.send(out)
 		closeAgents(toClose)
 	}
+	m.waitImports() // the Git workers whose runs ended here are imported before the server goes (gitimport.go)
 }
 
 func uuid() string {

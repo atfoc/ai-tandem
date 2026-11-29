@@ -38,7 +38,7 @@ func TestAPISnapshot(t *testing.T) {
 		names = append(names, k)
 	}
 	sort.Strings(names)
-	if want := []string{"agents", "boards", "catalogs", "chats", "defaultCwd", "defaults", "groups", "home", "library", "states"}; !slices.Equal(names, want) {
+	if want := []string{"agents", "boards", "catalogs", "chats", "defaultCwd", "defaults", "groups", "home", "library", "settings", "states"}; !slices.Equal(names, want) {
 		t.Fatalf("keys %v, want %v", names, want)
 	}
 	for _, k := range []string{"groups", "boards", "chats", "states"} {
@@ -155,4 +155,25 @@ func mustJSON(t *testing.T, v any) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+// The server's switches: off until they are set, set by SetRemoveWorkerClones, and what the snapshot says of them.
+func TestSettingsAreKeptAndInTheSnapshot(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if got := e.a.APISnapshot().Settings; got.RemoveWorkerClones {
+		t.Fatalf("a new server has a switch on: %+v", got)
+	}
+	if err := e.a.SetRemoveWorkerClones(true); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.a.APISnapshot().Settings; !got.RemoveWorkerClones {
+		t.Fatalf("snapshot after the switch is on: %+v", got)
+	}
+	if err := e.a.SetRemoveWorkerClones(false); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.a.APISnapshot().Settings; got.RemoveWorkerClones {
+		t.Fatalf("snapshot after the switch is off: %+v", got)
+	}
 }

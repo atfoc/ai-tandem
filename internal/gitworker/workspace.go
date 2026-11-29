@@ -74,6 +74,12 @@ func Provision(appRoot, cwd string) (model.GitWorkspace, error) {
 	if _, err := git(ctx, cwd, "clone", "--no-local", "--no-recurse-submodules", "--template=", "--", binding.SourceRoot, binding.Path); err != nil {
 		return model.GitWorkspace{}, fmt.Errorf("clone the chat's Git repository: %w", err)
 	}
+	// The commit the clone starts at, read from the clone just made, before any worker runs in it.
+	// A repository with no commit records the zero object name.
+	binding.Base = strings.Repeat("0", 40)
+	if raw, err := git(ctx, binding.Path, "rev-parse", "--verify", "-q", "HEAD^{commit}"); err == nil {
+		binding.Base = strings.TrimSpace(string(raw))
+	}
 	if err := Validate(appRoot, binding); err != nil {
 		return model.GitWorkspace{}, err
 	}
@@ -110,6 +116,15 @@ func Validate(appRoot string, binding model.GitWorkspace) error {
 		return fmt.Errorf("worker Git directory %q must use its own object store", gitDir)
 	}
 	return nil
+}
+
+// Remove removes the clone of binding. It is Validate first: only the clone recorded in appRoot's
+// pool is removed, and nothing when it has been moved or replaced.
+func Remove(appRoot string, binding model.GitWorkspace) error {
+	if err := Validate(appRoot, binding); err != nil {
+		return err
+	}
+	return os.RemoveAll(binding.Path)
 }
 
 func protectedPaths(appRoot string, binding model.GitWorkspace) []string {

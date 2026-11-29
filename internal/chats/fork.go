@@ -412,6 +412,10 @@ func (m *Manager) addUnlisted(src *Chat, meta model.ChatMeta, at int) (*Chat, er
 	// running one is.
 	for _, s := range c.subs {
 		s.meta.Session, s.meta.Retry = "", model.Retry{}
+		// The clone is the source's: a copy neither imports it nor removes it, and resumes nothing in
+		// it. What its results name of the starting commit stays.
+		s.meta.GitWorkspace = model.GitWorkspace{Base: s.meta.GitWorkspace.Base}
+		s.importAtLoad = false
 		if s.meta.Status == model.SubPaused {
 			s.meta.Status, s.meta.NotCarried = model.SubStopped, true
 			told = told && s.meta.Parent != ""

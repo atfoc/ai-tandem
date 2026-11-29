@@ -64,6 +64,7 @@ var ClientRoutes = []string{
 	"GET /api/events",
 	"GET /api/state",
 	"POST /api/client/flushed",
+	"PATCH /api/settings",
 	"POST /api/groups",
 	"PATCH /api/groups/{id}",
 	"POST /api/groups/{id}/move",

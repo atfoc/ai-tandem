@@ -9,6 +9,7 @@ import { setState, getState, applySnapshot, applySection, dropLeftBehind, dropSe
   type ThreadKey } from "./store.ts";
 import { boardSide } from "./ports.ts";
 import { applyAliases } from "./aliases.ts";
+import { applySettings } from "./settings.ts";
 import { ALIASES_EVENT } from "../aliasesapi.ts";
 import { subKey } from "../logic/subagents.ts";
 import { branchKey, keyOfChat, type BranchKey } from "../logic/branches.ts";
@@ -157,6 +158,7 @@ function onSectionSnapshot(server: string, m: any) {
   setServerLists(server, { agents: m.agents ?? [], catalogs: m.catalogs ?? {}, home: m.home ?? "", defaultCwd: m.defaultCwd ?? "" });
   libraryFrom(server, m);
   applyAliases(server, m.aliases ?? null); // (a server without accounts has none in its snapshot)
+  applySettings(server, m.settings);
   onSection(server, { groups: m.groups, boards: m.boards, chats: m.chats, states: m.states, defaults: m.defaults });
 }
 
@@ -181,6 +183,7 @@ function onSnapshot(m: any) {
   afterSnapshot();
   libraryFrom(LOCAL_SERVER, m);
   applyAliases(LOCAL_SERVER, m.aliases ?? null);
+  applySettings(LOCAL_SERVER, m.settings);
   draftBacks.snapshot();
 }
 

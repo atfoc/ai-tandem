@@ -30,6 +30,8 @@ type APISnapshot struct {
 	// Aliases are the server's Claude accounts, as GET /api/aliases answers them; after every
 	// change the client gets them whole in an "aliases" event. Left out by a server without them.
 	Aliases *aliases.List `json:"aliases,omitempty"`
+	// Settings are the server's switches (model.Settings); every client reads them and PATCH /api/settings changes them.
+	Settings model.Settings `json:"settings"`
 }
 
 // APISnapshot builds the snapshot of a client: the same for every one of them. It changes
@@ -51,6 +53,7 @@ func (a *App) APISnapshot() APISnapshot {
 	a.St.Read(func(s *model.State) {
 		snap.Groups = append([]model.Group{}, s.Groups...)
 		snap.Defaults = defaults.Copy(s.Defaults)
+		snap.Settings = s.Settings
 	})
 	if a.Aliases != nil {
 		l := a.Aliases.List()

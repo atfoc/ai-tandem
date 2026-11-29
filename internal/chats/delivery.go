@@ -100,7 +100,7 @@ func owedSubs(c *Chat) []*sub { return owedTo(c, "") }
 func owedTo(c *Chat, parent string) []*sub {
 	var owed []*sub
 	for _, s := range c.subs {
-		if s.meta.Parent == parent && s.meta.Delivery.Owed() {
+		if s.meta.Parent == parent && s.meta.Delivery.Owed() && s.importing == 0 {
 			owed = append(owed, s)
 		}
 	}
@@ -119,11 +119,11 @@ func runningAppSubs(c *Chat) int { return countSubs(c).running }
 
 // runningKids counts the app-spawned subagents parent started (a sid, "" = the chat's agent)
 // that still run: those whose results it has yet to get, which is the count a result block gives
-// its reader. c.mu held.
+// its reader. A Git worker whose branches are being imported still runs for it (gitimport.go). c.mu held.
 func runningKids(c *Chat, parent string) int {
 	n := 0
 	for _, s := range c.subs {
-		if s.app && s.meta.Parent == parent && s.meta.Status == model.SubRunning {
+		if s.app && s.meta.Parent == parent && (s.meta.Status == model.SubRunning || s.importing > 0) {
 			n++
 		}
 	}
@@ -547,7 +547,9 @@ func resultsBlock(subs []model.Subagent, running int, withMessage, toSub bool) s
 		field("sid", sa.ID)
 		field("description", sa.Description)
 		field("status", string(sa.Status))
-		field("git-workspace", sa.GitWorkspace.Path)
+		if sa.GitWorkspace.Path != "" || sa.Import != nil {
+			writeGitImport(&b, sa)
+		}
 		field("error", sa.Error)
 		if sa.Error != "" {
 			b.WriteString("This subagent's turn ended with the error above. Its report, if any, is what it wrote before the error.\n")
@@ -563,6 +565,44 @@ func resultsBlock(subs []model.Subagent, running int, withMessage, toSub bool) s
 	}
 	b.WriteString("</" + subResultsTag + ">")
 	return b.String()
+}
+
+// writeGitImport writes what a Git worker's result says of its branches, inside its <subagent>:
+// the commit the clone started at, each branch the app brought into the source repository (its
+// name there, the commit it is at, and how many commits it has since the starting commit), what
+// the clone left uncommitted (not imported), and why the import failed, when it did. Nothing of the
+// clone's folder is given: the agent that reads the result has the branches, not the clone.
+func writeGitImport(b *strings.Builder, sa model.Subagent) {
+	field := func(name, v string) {
+		if v != "" {
+			fmt.Fprintf(b, "<%s>%s</%s>\n", name, xmlEscape.Replace(v), name)
+		}
+	}
+	field("git-base", sa.GitWorkspace.Base)
+	if sa.Import == nil {
+		b.WriteString("Its branches have not been imported, so none is named here.\n")
+		return
+	}
+	imp := *sa.Import
+	for _, br := range imp.Branches {
+		b.WriteString("<git-branch>\n")
+		field("name", br.Name)
+		field("tip", br.Tip)
+		fmt.Fprintf(b, "<commits>%d</commits>\n", br.Commits)
+		b.WriteString("</git-branch>\n")
+	}
+	if len(imp.Branches) > 0 {
+		b.WriteString("Its branches are in the source repository under the names above: each tip is the commit the branch is at, " +
+			"and commits counts the commits from the tip back to but not including git-base. Read them there, merge or cherry-pick them as needed.\n")
+	} else if imp.Error == "" {
+		b.WriteString("It made no branch with commits of its own, so none was imported.\n")
+	}
+	if imp.Uncommitted {
+		b.WriteString("It left uncommitted changes in its clone. They are not imported.\n")
+	}
+	if imp.Error != "" {
+		b.WriteString("Importing its branches did not fully succeed: " + xmlEscape.Replace(imp.Error) + "\n")
+	}
 }
 
 // notCarriedTag names the block that tells a copy's agent what was not carried over.

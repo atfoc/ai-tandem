@@ -29,6 +29,14 @@ type sub struct {
 	retry *retryWait             // being retried (retrysub.go); nil otherwise
 	// listed holds the paused children a message to it has listed (nested.go).
 	listed map[string]bool
+	// importing counts the imports that gate an owed result of this Git worker (gitimport.go): until
+	// the last is done the result is not owed to the parent yet, the subagent counts as running for
+	// it, and it cannot be resumed. importJobs counts all the imports of it waiting or under way.
+	importing  int
+	importJobs int
+	// importAtLoad says the load of the chat ended the run of this Git worker: its import starts
+	// once the load is done (startLoadImports). A copy of a chat never starts it.
+	importAtLoad bool
 }
 
 var ErrNoSubagent = errors.New("no such subagent")
@@ -74,11 +82,18 @@ func (m *Manager) loadSubs(c *Chat) (cut []*sub) {
 			s.meta.Error, s.meta.ErrorKind, s.meta.Cause = sa.Retry.Error, sa.Retry.Kind, model.CauseRetryingAtStop
 			s.meta.Retry = model.Retry{}
 			m.saveSub(c, s)
+			s.importAtLoad = true
 		} else if sa.Status == model.SubRunning {
 			s.meta.Status, s.meta.Ended, s.meta.Waiting, s.meta.BgWaiting = model.SubStopped, m.nowMs(), false, false
 			ended(s, endRestart)
 			m.saveSub(c, s)
+			s.importAtLoad = true
 			cut = append(cut, s)
+		}
+		// A Git worker whose import never recorded anything (the server stopped while it was under
+		// way, or before imports existed): its branches are imported now (startLoadImports).
+		if s.meta.GitWorkspace.Path != "" && s.meta.Import == nil && !s.meta.NotCarried {
+			s.importAtLoad = true
 		}
 	}
 	var none outbox // a chat that is being loaded has told clients nothing of its subagents yet
@@ -306,6 +321,7 @@ func (m *Manager) stopSub(c *Chat, s *sub, why subEnding, out *outbox) (ag agent
 		m.revokeExtra(c.meta.ID, s.meta.ID)
 	}
 	closeStop(s)
+	m.startImport(c, s, false)
 	return ag, leftApproval
 }
 

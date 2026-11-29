@@ -503,6 +503,22 @@ func (s *Server) routes() *routeMux {
 
 	s.libraryRoutes(mux)
 
+	// ---- settings ----
+	// A body names what it sets: {"removeWorkerClones": true|false}. A key it does not name is left as it is.
+	mux.HandleFunc("PATCH /api/settings", func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ RemoveWorkerClones *bool }
+		if !readJSON(w, r, &body) {
+			return
+		}
+		if body.RemoveWorkerClones != nil {
+			if err := a.SetRemoveWorkerClones(*body.RemoveWorkerClones); err != nil {
+				fail(w, err, http.StatusInternalServerError)
+				return
+			}
+		}
+		ok(w)
+	})
+
 	// ---- groups ----
 	mux.HandleFunc("POST /api/groups", func(w http.ResponseWriter, r *http.Request) {
 		var body struct{ Name, Parent string }

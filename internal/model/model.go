@@ -78,6 +78,16 @@ type State struct {
 	// API clients made went. It is read once, by the change-over that removes that group
 	// (app.DropRemoteGroup), which clears it; nothing sets it.
 	RemoteGroup string `json:"remoteGroup,omitempty"`
+	// Settings are the server's own switches (Settings in the app).
+	Settings Settings `json:"settings,omitzero"`
+}
+
+// Settings are the server's switches that the person sets in the app.
+type Settings struct {
+	// RemoveWorkerClones removes a Git worker's clone once its chat is deleted and its branches were
+	// imported. Off: clones are kept, as they are for a resume. The branches imported into the
+	// repository are never removed.
+	RemoveWorkerClones bool `json:"removeWorkerClones,omitempty"`
 }
 
 // Catalog returns the last model list an agent reported, or nil when none is known. It is nil-receiver
@@ -731,6 +741,30 @@ type GitWorkspace struct {
 	SourceRoot      string `json:"sourceRoot"`
 	SourceGitDir    string `json:"sourceGitDir"`
 	SourceCommonDir string `json:"sourceCommonDir"`
+	// Base is the commit the clone started at: the chat's HEAD when it was made, or the zero object
+	// name when the repository had no commit then. "" in a record from before it was kept: the
+	// import reads the clone's reflog then.
+	Base string `json:"base,omitempty"`
+}
+
+// ImportedBranch is a worker branch the app brought into the source repository: its name there,
+// its tip, and the commits it has since the clone's starting commit.
+type ImportedBranch struct {
+	Name    string `json:"name"`    // tandem/<sid>/<the branch's name in the clone>
+	Tip     string `json:"tip"`     // the commit the branch has in the source repository
+	Commits int    `json:"commits"` // commits reachable from Tip and not from the starting commit
+}
+
+// GitImport is what the app brought home from a Git worker's clone when its run last ended (see
+// internal/chats: importWorker). Branches holds every worker branch imported so far, each at the
+// tip of its last import: a branch the worker deleted later stays as it was imported. Uncommitted
+// says the clone had uncommitted changes, which are not imported. Error says why the last import
+// failed or what part of it did; "" when it went through. An import that failed leaves Branches as
+// they were.
+type GitImport struct {
+	Branches    []ImportedBranch `json:"branches,omitempty"`
+	Uncommitted bool             `json:"uncommitted,omitempty"`
+	Error       string           `json:"error,omitempty"`
 }
 
 // Subagent is a subagent's state: chats/<chat>/subagents/<ID>/subagent.json. Its own thread is the
@@ -782,6 +816,10 @@ type Subagent struct {
 	Session string `json:"session,omitempty"`
 	// GitWorkspace binds a Git-enabled Codex worker to the same clone on each launch.
 	GitWorkspace GitWorkspace `json:"gitWorkspace,omitzero"`
+	// Import is what the app brought home from the clone when the worker's run last ended (a Git
+	// worker only; GitImport). It is replaced, never changed in place, so that a record compared
+	// with its saved copy (chats) sees the change.
+	Import *GitImport `json:"import,omitempty"`
 	// Retry is set while it is being retried after a temporary error (running); zero otherwise.
 	Retry Retry `json:"retry,omitzero"`
 	// ErrorKind is, for a paused subagent, the agent.Temporary of its last failed turn.

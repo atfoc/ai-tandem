@@ -535,7 +535,7 @@ func TestAPIClientSnapshot(t *testing.T) {
 	old := e.chat(`{"agent":"claude","group":"` + model.Ungrouped + `"}`)
 	e.expect(200, "POST", "/api/chats/"+old.ID+"/archive", "")
 
-	want := []string{"agents", "boards", "catalogs", "chats", "defaultCwd", "defaults", "groups", "home", "library", "states"}
+	want := []string{"agents", "boards", "catalogs", "chats", "defaultCwd", "defaults", "groups", "home", "library", "settings", "states"}
 	// tree fails unless a client's state has the keys of the snapshot and no other, and is the
 	// state every client gets.
 	tree := func(what, api string) {

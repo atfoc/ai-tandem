@@ -75,8 +75,8 @@ git rev-parse HEAD`, probe),
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reply := in.say(t, id, "[[mcp spawn_subagent "+string(args)+"]]"); !strings.Contains(reply, "in Git clone") {
-		t.Fatalf("orchestrator did not get the Git clone receipt: %q", reply)
+	if reply := in.say(t, id, "[[mcp spawn_subagent "+string(args)+"]]"); !strings.Contains(reply, "as a Git worker") {
+		t.Fatalf("orchestrator did not get the Git worker receipt: %q", reply)
 	}
 	var worker model.Subagent
 	var thread struct{ Subagents []model.Subagent }
@@ -95,8 +95,8 @@ git rev-parse HEAD`, probe),
 		}
 		in.must(t, testClient, "GET", path+"/items", nil, &thread)
 		worker = thread.Subagents[0]
-		if worker.Status == model.SubCompleted {
-			break
+		if worker.Status == model.SubCompleted && worker.Import != nil {
+			break // completed once its branches are imported: the result waits for the import
 		}
 		if worker.Status != model.SubRunning {
 			t.Fatalf("worker ended as %s: %s\n%+v", worker.Status, worker.Error, sub.Items)
@@ -108,17 +108,17 @@ git rev-parse HEAD`, probe),
 	if _, err := os.Stat(probe); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("parent Git metadata probe should be absent: %v", err)
 	}
-	git(repo, "fetch", "--no-tags", "--", worker.GitWorkspace.Path, "refs/heads/whiteboard-smoke")
-	if got := git(repo, "rev-parse", "FETCH_HEAD^"); got != base {
-		t.Fatalf("fetched commit parent = %s, want %s", got, base)
+	imported := "tandem/" + sid + "/whiteboard-smoke"
+	if got := git(repo, "rev-parse", imported+"^"); got != base {
+		t.Fatalf("imported commit parent = %s, want %s", got, base)
 	}
-	if got := git(repo, "show", "FETCH_HEAD:worker.txt"); got != "committed by a Whiteboard worker" {
-		t.Fatalf("fetched worker.txt = %q", got)
+	if got := git(repo, "show", imported+":worker.txt"); got != "committed by a Whiteboard worker" {
+		t.Fatalf("imported worker.txt = %q", got)
 	}
 	if got := git(repo, "rev-parse", "HEAD"); got != base {
 		t.Fatalf("parent checkout moved to %s", got)
 	}
-	t.Logf("fetched worker branch whiteboard-smoke at %s without an approval request", git(repo, "rev-parse", "FETCH_HEAD"))
+	t.Logf("worker branch imported as %s at %s without an approval request", imported, git(repo, "rev-parse", imported))
 }
 
 func TestCodexChatThroughServer(t *testing.T) {

@@ -4,6 +4,7 @@
 import { LOCAL_SERVER, type AgentKind, type Board, type BranchState, type Catalog, type ChatView, type Defaults, type Draft, type Group, type PendingMove, type SectionTree, type ServerLists, type Subagent, type TreeView, type Writer } from "../types.ts";
 import type { Snapshot } from "../api.ts";
 import type { AliasList } from "../aliasesapi.ts";
+import type { ServerSettings } from "../settingsapi.ts";
 import type { AccountsNav, LoginFlow } from "../logic/aliases.ts";
 import { boardSide, theKv } from "./ports.ts";
 import { parseSideHidden, parseWidths, type Widths } from "../logic/layout.ts";
@@ -102,6 +103,7 @@ export type State = {
   aliases: Record<string, AliasList>; // by entry id (LOCAL_SERVER for this computer): each server's Claude accounts, from its snapshot and its `aliases` events (state/aliases.ts applyAliases); no key: a server without accounts, or not heard from
   aliasLogins: Record<string, LoginFlow>; // by loginKey(server, id) (logic/aliases.ts): the logins under way, with their URL; in memory only, and never logged
   accountsNav: AccountsNav | null; // the request to show Settings › Claude accounts (state/aliases.ts openAccounts); the Settings screen draws it and closes it
+  settings: Record<string, ServerSettings>; // by entry id: each server's switches, from its snapshot (state/settings.ts); no key: not heard from, every switch off
 
   // The role per board: several windows work on one server, and each board is held by one of them (board.ts).
   roles: Record<string, BoardRole>;   // by board id; absent = not asked for
@@ -141,7 +143,7 @@ function initialState(): State {
     servers: [LOCAL_ENTRY], serverSince: {}, localNetworkDenied: false, serversNotice: "", serversDialog: null,
     libraries: [], libraryDialog: null, insertPopup: null,
     restart: NO_RESTART,
-    aliases: {}, aliasLogins: {}, accountsNav: null,
+    aliases: {}, aliasLogins: {}, accountsNav: null, settings: {},
     roles: {}, writers: {}, dropped: {}, sceneGen: {}, outage: {}, saveSaid: {},
     dropAt: NO_MARK,
   };

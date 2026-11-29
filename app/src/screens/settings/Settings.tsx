@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { SCREEN_WORDS, accountSections } from "@aiwb/core/logic/aliases.ts";
 import { pageVersion } from "@aiwb/core/state/version.ts";
+import { LOCAL_SERVER } from "@aiwb/core/types.ts";
 
 import { useEditingSettings } from "../../state/editing.ts";
 import { useStore } from "../../state/useStore.ts";
@@ -22,7 +23,7 @@ import { S1_TID } from "./ids.ts";
 import { ACCOUNTS_SCREEN } from "./accounts/ids.ts";
 import { accountsRowLine } from "./accounts/model.ts";
 import { editingLine } from "./editing.ts";
-import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine } from "./rows.ts";
+import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine, workerClonesValue } from "./rows.ts";
 
 /** Whether the voice key is set: null until the keystore has answered. Read again whenever the stack changes, so a return from Voice shows
  *  the key just saved. It is a local read; nothing else of voice is asked. */
@@ -48,6 +49,7 @@ export function Settings() {
   const line = useMemo(() => serversLine(servers, { localNetworkDenied }), [servers, localNetworkDenied]);
   const aliases = useStore((s) => s.aliases);
   const accounts = useMemo(() => accountsRowLine(accountSections(servers, aliases).map((x) => x.list)), [servers, aliases]);
+  const removesClones = useStore((s) => s.settings[LOCAL_SERVER]?.removeWorkerClones ?? false);
   const row = (name: string) => ({ testID: S1_TID.row, data: { row: name }, onPress: () => { pushScreen(name === "voice" ? "voice-settings" : name, {}); } });
   return (
     <ScrollView {...{ testID: S1_TID.screen }} style={{ backgroundColor: t.panel }} contentContainerStyle={[styles.content, { paddingBottom: bottom + PHONE.margin }]}>
@@ -57,6 +59,7 @@ export function Settings() {
       </CellGroup>
       <CellGroup title="Agents">
         <Cell {...row("plan-usage")} label="Plan usage" onPress={() => openPlanOverview()} />
+        <Cell {...row("worker-clones")} label="Git worker clones" value={workerClonesValue(removesClones)} />
         <Cell {...row(ACCOUNTS_SCREEN)} label={SCREEN_WORDS.settingsRow} sub={accounts.text}
           leading={<Tile colour="claude">{(c) => <AccountsGlyph color={c} />}</Tile>} />
       </CellGroup>

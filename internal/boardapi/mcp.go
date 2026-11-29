@@ -615,7 +615,7 @@ func (r *Relay) callSpawnFamily(caller chats.Caller, name string, args json.RawM
 			return spawnErrorText(err), true
 		}
 		if sa.GitWorkspace.Path != "" {
-			return fmt.Sprintf("spawned subagent %s (%s) in Git clone %q", sa.ID, sa.Status, sa.GitWorkspace.Path), false
+			return fmt.Sprintf("spawned subagent %s (%s) as a Git worker: when it ends, its branches are imported into the repository under tandem/%s/ and its result names them", sa.ID, sa.Status, sa.ID), false
 		}
 		return fmt.Sprintf("spawned subagent %s (%s)", sa.ID, sa.Status), false
 	case "stop_subagent":

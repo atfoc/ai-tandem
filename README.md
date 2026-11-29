@@ -157,10 +157,16 @@ Ask the orchestrator to set `git: true` on `spawn_subagent` and use a Codex work
 want the worker to commit. Tandem clones the chat's repository at its current commit, so commit
 any changes the worker needs before spawning it. The worker can create branches, stage files, and
 commit inside its clone using the server user's Git author identity or one supplied with the task.
-Ask the worker to report its branch name. Tandem includes the clone path in the spawn receipt and
-the result, so the orchestrator can run `git fetch -- "<clone path>" "refs/heads/<branch>"` from
-the original repository. The fetched commit is available as `FETCH_HEAD`. Fetching writes to the
-original repository's Git metadata, so the orchestrator's own approval policy applies.
+When the worker's run ends (it finishes, fails, is stopped or is paused), Tandem imports each branch
+the worker committed on into the chat's repository as `tandem/<subagent id>/<branch>`. These are
+ordinary local branches: `git branch` lists them, and you can check them out, diff them or merge
+them. The result the orchestrator gets names each branch, its tip and its number of commits, so the
+orchestrator reads and merges them in the repository itself and never reaches into the clone. Tandem
+never deletes a branch, and never moves the checked-out branch, the index or the working tree of the
+repository: a branch under `tandem/` that is checked out there is refused, not moved. A worker that is
+resumed and ends again is imported again, and a branch the worker deletes later stays as it was last
+imported. Uncommitted changes in the clone are not imported, and the result says so. Removing the
+imported branches is up to you.
 
 Tandem pre-approves its own board tools in Codex, including subagent tools where the chat permits
 them. When Codex offers a Git worker approval card, **Allow** with session approval also
@@ -168,8 +174,10 @@ covers later `spawn_subagent` calls from the same running Codex session. This co
 ordinary workers. Session approval lasts until the Codex process restarts.
 
 Tandem keeps the clone under the sibling directory `<Whiteboard state directory>-workers` for
-resume and local fetch. Remove the clone when you have fetched its work and no longer need to
-resume the worker.
+resume. Clones are kept by default. Under **Settings › Agents › Git worker clones**, turn on
+**Remove clones when their chat is deleted**: a clone then goes with its chat, once its branches
+were imported. A clone whose last import failed is kept, and the imported branches stay in the
+repository.
 
 ### Keep your prompts in a library
 

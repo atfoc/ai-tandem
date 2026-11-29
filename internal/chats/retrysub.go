@@ -252,6 +252,7 @@ func (m *Manager) pauseSub(c *Chat, s *sub, reason string, kind agent.Temporary,
 	s.meta.Status, s.meta.Ended, s.meta.Waiting, s.meta.BgWaiting = model.SubPaused, m.nowMs(), false, false
 	s.meta.Error, s.meta.ErrorKind, s.meta.Cause, s.meta.Retry = reason, string(kind), cause, model.Retry{}
 	leftApproval := m.endSub(c, s, out)
+	m.startImport(c, s, false)
 	if !tell {
 		return
 	}

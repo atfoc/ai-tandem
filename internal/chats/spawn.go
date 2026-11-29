@@ -594,6 +594,16 @@ func (m *Manager) finalizeAppSub(c *Chat, s *sub, status model.SubStatus, errTex
 		leftApproval = true
 	}
 	owed := s.meta.Delivery == model.SubOwed
+	if gated := owed && s.meta.GitWorkspace.Path != ""; gated {
+		// A Git worker's owed result waits for its branches to be imported (gitimport.go); the
+		// parent is told of it when they are.
+		m.startImport(c, s, true)
+		if leftApproval {
+			aft.add(m.deliver(c, out))
+		}
+		return
+	}
+	m.startImport(c, s, false)
 	if p := c.subs[s.meta.Parent]; p != nil {
 		if owed {
 			aft.add(m.deliverSub(c, p, out))

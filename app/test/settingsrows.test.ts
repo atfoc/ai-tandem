@@ -7,7 +7,7 @@ import type { LibraryView } from "@aiwb/core/logic/library.ts";
 import type { ServerState, ServerView } from "@aiwb/core/logic/servers.ts";
 
 import { AUTOSEND_OFF, AUTOSEND_ON } from "../src/voice/words.ts";
-import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine } from "../src/screens/settings/rows.ts";
+import { appearanceLine, archivedValue, libraryValue, serversLine, voiceLine, workerClonesValue } from "../src/screens/settings/rows.ts";
 
 const server = (name: string, state: ServerState): ServerView => ({ id: name, name, state });
 const library = (n: number): LibraryView => ({ server: "local", name: "This computer", connected: true, groups: [], prompts: Array.from({ length: n }, (_, i) => ({ id: `p${i}` }) as LibraryView["prompts"][number]) });
@@ -29,6 +29,11 @@ test("the Servers line counts two or more problems, leaves out a zero, and says 
 
 test("iOS's refusal of the local network is the word of an unreachable server", () => {
   assert.equal(serversLine([server("Home", "unreachable")], { localNetworkDenied: true }).text, "Home local network off");
+});
+
+test("the Git worker clones' value says whether a deleted chat's clones are removed", () => {
+  assert.equal(workerClonesValue(false), "Kept");
+  assert.equal(workerClonesValue(true), "Removed with their chat");
 });
 
 test("the library's value is the prompts of every library together", () => {

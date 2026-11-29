@@ -138,6 +138,8 @@ func resumeRefusal(s *sub) error {
 		return fmt.Errorf("subagent %s was not started by the app: it cannot be resumed", sa.ID)
 	case sa.NotCarried:
 		return fmt.Errorf("subagent %s was not carried over into this chat: it cannot be resumed here", sa.ID)
+	case s.importing > 0:
+		return fmt.Errorf("subagent %s is still having its branches imported: resume it once its result has come", sa.ID)
 	case sa.Status == model.SubRunning && s.retry != nil:
 		return fmt.Errorf("subagent %s is running: it is being retried after a temporary error (attempt %d of %d); only a paused or stopped subagent can be resumed",
 			sa.ID, sa.Retry.Attempt, sa.Retry.Of)

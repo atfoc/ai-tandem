@@ -31,6 +31,11 @@ export function libraryValue(libraries: LibraryView[]): string {
 }
 
 /** The Archived row's value: how many chats are archived. */
+/** Git worker clones' value: what happens to a deleted chat's clones (the switch of the Git worker clones page). */
+export function workerClonesValue(removes: boolean): string {
+  return removes ? "Removed with their chat" : "Kept";
+}
+
 export function archivedValue(chats: Record<string, { archived?: boolean }> | { archived?: boolean }[]): string {
   const n = (Array.isArray(chats) ? chats : Object.values(chats)).filter((c) => c.archived).length;
   return n === 0 ? "None" : String(n);

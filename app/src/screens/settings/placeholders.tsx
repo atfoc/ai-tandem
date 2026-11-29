@@ -4,7 +4,9 @@
 // replace them.
 import { StyleSheet, View } from "react-native";
 
+import { setRemoveWorkerClones } from "@aiwb/core/state/settings.ts";
 import { setState } from "@aiwb/core/state/store.ts";
+import { LOCAL_SERVER } from "@aiwb/core/types.ts";
 
 import { useStore } from "../../state/useStore.ts";
 import { openVoiceSettings } from "../../voice/index.ts";
@@ -46,11 +48,25 @@ function Archived() {
   );
 }
 
+/** Whether a deleted chat's Git worker clones are removed: the server's switch (state/settings.ts), set at once and put back when refused. */
+function WorkerClones() {
+  const on = useStore((s) => s.settings[LOCAL_SERVER]?.removeWorkerClones ?? false);
+  const set = (v: boolean) => { setRemoveWorkerClones(v).catch(() => { /* refused: the switch shows what the server has */ }); };
+  return (
+    <Page name="worker-clones">
+      <CellGroup footer="A Git worker commits in its own clone of the chat's repository. Its branches are imported into the repository when it ends. With this on, the clone goes when its chat is deleted, once that import went through. The branches stay in the repository. Off keeps the clones.">
+        <Cell label="Remove clones when their chat is deleted" trailing={<Switch size="touch" on={on} onChange={set} label="Remove clones when their chat is deleted" />} />
+      </CellGroup>
+    </Page>
+  );
+}
+
 const PLACEHOLDERS: [name: string, title: string, component: () => React.JSX.Element][] = [
   ["servers", "Servers", Servers],
   ["library", "Prompt library", Library],
   ["archived", "Archived", Archived],
   ["voice-settings", "Voice", Voice],
+  ["worker-clones", "Git worker clones", WorkerClones],
 ];
 
 export function registerPlaceholders(): void {

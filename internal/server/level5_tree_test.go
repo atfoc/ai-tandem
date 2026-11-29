@@ -255,7 +255,7 @@ func TestLevel5PageOnlyEventsReachNoClient(t *testing.T) {
 }
 
 // l5SnapshotFields is the fields of a client's snapshot (contract 2.5), sorted.
-var l5SnapshotFields = []string{"agents", "boards", "catalogs", "chats", "defaultCwd", "defaults", "groups", "home", "library", "states"}
+var l5SnapshotFields = []string{"agents", "boards", "catalogs", "chats", "defaultCwd", "defaults", "groups", "home", "library", "settings", "states"}
 
 // A client that connects later is sent the whole tree in its snapshot, whoever made what is in
 // it, archived things included; GET /api/state on the remote port is the same; and the lists

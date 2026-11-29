@@ -230,7 +230,7 @@ var pathWildcard = regexp.MustCompile(`\{[^}]*\}`)
 // routes the server registers must equal it; packages/conn/core/routes.json holds the same list.
 var wantRoutes = []string{
 	"GET /api/hello", "GET /api/events", "GET /api/state", "POST /api/client/flushed",
-	"POST /api/groups", "PATCH /api/groups/{id}", "POST /api/groups/{id}/move", "DELETE /api/groups/{id}",
+	"PATCH /api/settings", "POST /api/groups", "PATCH /api/groups/{id}", "POST /api/groups/{id}/move", "DELETE /api/groups/{id}",
 	"POST /api/groups/{id}/archive", "POST /api/groups/{id}/unarchive",
 	"POST /api/chats", "GET /api/chats/{id}", "GET /api/chats/{id}/items", "GET /api/chats/{id}/tree", "GET /api/chats/{id}/context",
 	"GET /api/chats/{id}/subagents/{sid}/items", "PATCH /api/chats/{id}", "POST /api/chats/{id}/messages",
