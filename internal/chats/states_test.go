@@ -254,7 +254,7 @@ func TestStatesInSnapshot(t *testing.T) {
 		t.Fatal("States loaded a thread")
 	}
 	want := model.BranchState{Chat: id, Branch: model.MainBranch, Cwd: top.Cwd, Model: top.Model, Effort: top.Effort,
-		Locked: true, Usage: top.Usage, Status: model.StatusReady}
+		Locked: true, CanQueue: true, Usage: top.Usage, Status: model.StatusReady}
 	st := e.stateOfBranch(id, model.MainBranch)
 	if st.Draft == nil || st.Draft.Text != "typed" {
 		t.Fatalf("main's record has no draft: %+v", st)
@@ -264,7 +264,7 @@ func TestStatesInSnapshot(t *testing.T) {
 		t.Fatalf("main's record\n got %+v\nwant %+v", st, want)
 	}
 	want = model.BranchState{Chat: id, Branch: exBranch, Cwd: b.Cwd, Model: "opus", Effort: "max",
-		Locked: true, Usage: b.Usage, Status: model.StatusStopped}
+		Locked: true, CanQueue: true, Usage: b.Usage, Status: model.StatusStopped}
 	st = e.stateOfBranch(id, exBranch)
 	if st.Draft == nil || st.Draft.Text != "typed on the branch" {
 		t.Fatalf("the branch's record has no draft: %+v", st)
@@ -444,7 +444,7 @@ func TestNewBranchStateSentWhenListed(t *testing.T) {
 		t.Fatalf("state records of the new branch %+v", sts)
 	}
 	want := model.BranchState{Chat: id, Branch: branch, Cwd: sts[0].Cwd, Model: sts[0].Model, Effort: sts[0].Effort,
-		Locked: true, Usage: sts[0].Usage, Status: model.StatusThinking}
+		Locked: true, CanQueue: true, Usage: sts[0].Usage, Status: model.StatusThinking}
 	if sts[0] != want || sts[0].Cwd != e.meta(id).Cwd || sts[0].Model != e.meta(id).Model {
 		t.Fatalf("the new branch's first record\n got %+v\nwant %+v", sts[0], want)
 	}
