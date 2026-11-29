@@ -233,6 +233,7 @@ var wantRoutes = []string{
 	"PATCH /api/settings", "POST /api/groups", "PATCH /api/groups/{id}", "POST /api/groups/{id}/move", "DELETE /api/groups/{id}",
 	"POST /api/groups/{id}/archive", "POST /api/groups/{id}/unarchive",
 	"POST /api/chats", "GET /api/chats/{id}", "GET /api/chats/{id}/items", "GET /api/chats/{id}/tree", "GET /api/chats/{id}/context",
+	"GET /api/chats/{id}/preview", "POST /api/chats/{id}/preview", "GET /api/chats/{id}/preview/frame",
 	"GET /api/chats/{id}/subagents/{sid}/items", "PATCH /api/chats/{id}", "POST /api/chats/{id}/messages",
 	"DELETE /api/chats/{id}/queue/{prompt}", "POST /api/chats/{id}/queue/resume",
 	"POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/retry-now", "POST /api/chats/{id}/permission", "PUT /api/chats/{id}/label", "PUT /api/chats/{id}/draft",
@@ -341,8 +342,8 @@ func TestClientAPIIsTheTable(t *testing.T) {
 			t.Errorf("%s (%s %s): status %d body %q, want 404 not found", p, method, path, w.Code, w.Body)
 		}
 	}
-	if served != len(ClientRoutes) || served != 66 {
-		t.Errorf("%d routes of the table were asked for, the table has %d, want 66", served, len(ClientRoutes))
+	if served != len(wantRoutes) {
+		t.Errorf("%d routes of the table were asked for, want %d", served, len(wantRoutes))
 	}
 	if n := len(e.s.Bridge.Followers(editorbridge.Chat("x"))); n != 0 {
 		t.Errorf("%d followers of the chat the reads named: a read with no open stream follows nothing", n)
@@ -647,7 +648,15 @@ func TestWildcardEntryServesNoOtherRoute(t *testing.T) {
 	wantReply(t, clientDo(h, "GET", "/api/state", testHost, testSecret), "a route outside the table", 404, "not found")
 	wantReply(t, clientDo(h, "GET", "/api/boards/b1/scene", testHost, testSecret), "a deeper route outside the table", 404, "not found")
 	wantReply(t, clientDo(h, "GET", "/api/hello", testHost, ""), "hello", 200, "")
-	wantReply(t, clientDo(h, "GET", "/api//hello", testHost, testSecret), "a path to clean", 301, "")
+	wantPathRedirect(t, clientDo(h, "GET", "/api//hello", testHost, testSecret), "/api//hello", "/api/hello")
+}
+
+func wantPathRedirect(t *testing.T, w *httptest.ResponseRecorder, path, target string) {
+	t.Helper()
+	// ServeMux uses 307 on newer Go versions and 301 on older ones.
+	if location := w.Header().Get("Location"); (w.Code != http.StatusTemporaryRedirect && w.Code != http.StatusMovedPermanently) || location != target {
+		t.Errorf("GET %s: %d to %q, want 301 or 307 to %s (%s)", path, w.Code, location, target, w.Body)
+	}
 }
 
 // A path in another form than a route's serves nothing: the two with a doubled slash are
@@ -670,9 +679,7 @@ func TestPathFormsServeNothing(t *testing.T) {
 	}
 	for _, path := range []string{"//api/state", "/api//state"} {
 		w := clientDo(h, "GET", path, testHost, testSecret)
-		if w.Code != 301 || w.Header().Get("Location") != "/api/state" {
-			t.Errorf("GET %s: %d to %q, want 301 to /api/state (%s)", path, w.Code, w.Header().Get("Location"), w.Body)
-		}
+		wantPathRedirect(t, w, path, "/api/state")
 		leaks("GET "+path, w.Body.String())
 		// Without the secret the redirect is not given either.
 		wantReply(t, clientDo(h, "GET", path, testHost, ""), "GET "+path+" with no secret", 401, "unauthorized")
@@ -687,7 +694,7 @@ func TestPathFormsServeNothing(t *testing.T) {
 			if w.Code != 404 {
 				t.Errorf("%s: status %d, want 404", what, w.Code)
 			}
-		} else if w.Code != 404 && w.Code != 301 {
+		} else if w.Code != 404 {
 			t.Errorf("%s: status %d %s, want 404", what, w.Code, w.Body)
 		}
 		leaks(what, w.Body.String())

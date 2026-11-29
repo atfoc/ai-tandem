@@ -50,6 +50,10 @@ func TestPreviewClientLaunchApprovalAndScope(t *testing.T) {
 	if list.Code != 200 {
 		t.Fatalf("list: %d %s", list.Code, list.Body)
 	}
+	missing := call(http.MethodGet, l5NoChat, "")
+	if missing.Code != http.StatusNotFound || strings.TrimSpace(missing.Body.String()) != `{"code":"not_found","error":"no such chat"}` {
+		t.Fatalf("list of a missing chat: %d %s", missing.Code, missing.Body)
+	}
 	var inventory preview.Overview
 	if err := json.Unmarshal(list.Body.Bytes(), &inventory); err != nil || len(inventory.Configs) != 1 || inventory.Configs[0].Name != "web" {
 		t.Fatalf("inventory: %+v, %v", inventory, err)

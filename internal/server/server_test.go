@@ -946,7 +946,7 @@ func TestChatItemsOfABranch(t *testing.T) {
 	if got.Branch != "a1b2c3d4" || len(got.Items) != 6 || got.Items[3].Text != "memory" || len(got.Subagents) != 1 {
 		t.Fatalf("items of the current branch %+v", got)
 	}
-	ofBranch := model.BranchState{Chat: id, Branch: "a1b2c3d4", Cwd: e.a.DefaultCwd, Locked: true, Status: model.StatusReady}
+	ofBranch := model.BranchState{Chat: id, Branch: "a1b2c3d4", Cwd: e.a.DefaultCwd, Locked: true, Status: model.StatusReady, CanQueue: true}
 	if !reflect.DeepEqual(got.State, ofBranch) {
 		t.Fatalf("state of the current branch %+v, want %+v", got.State, ofBranch)
 	}

@@ -666,6 +666,7 @@ func TestTableRoutesServeAnAPIClient(t *testing.T) {
 	x, _ := l.api(apiX)
 	path := "/api/chats/" + chat1
 	called := map[string]bool{"GET /api/events": true}
+	rows := &l5Rows{t: t, c: x, called: called}
 	call := func(route string, body any) obj {
 		t.Helper()
 		if !slices.Contains(ClientRoutes, route) {
@@ -695,6 +696,12 @@ func TestTableRoutesServeAnAPIClient(t *testing.T) {
 	if got := call("GET /api/state", nil); len(got["chats"].([]any)) != 1 {
 		t.Fatalf("the state: %v", got)
 	}
+	call("PATCH /api/settings", obj{"removeWorkerClones": true})
+	rows.ask("GET /api/chats/{id}/preview", chat1, "", nil, 501, `"code":"preview_unsupported"`)
+	rows.ask("POST /api/chats/{id}/preview", chat1, "", obj{"action": "list"}, 501, `"code":"preview_unsupported"`)
+	rows.ask("GET /api/chats/{id}/preview/frame", chat1, "", nil, 501, `"code":"preview_unsupported"`)
+	rows.ask("DELETE /api/chats/{id}/queue/{prompt}", chat1, "", nil, 404, "no such queued prompt")
+	call("POST /api/chats/{id}/queue/resume", nil)
 	if got := call("GET /api/chats/{id}", nil); got["id"] != chat1 || got["locked"] != true {
 		t.Fatalf("the chat: %v", got)
 	}

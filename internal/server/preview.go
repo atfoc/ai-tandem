@@ -66,11 +66,16 @@ func previewString(args map[string]any, key string) string {
 }
 
 func (s *Server) clientPreviewScope(w http.ResponseWriter, r *http.Request, args map[string]any) (preview.Scope, chats.PreviewSubject, bool) {
+	chat := r.PathValue("id")
 	if s.Preview == nil {
+		if _, err := s.App.Chats.View(chat); err != nil {
+			fail(w, err, http.StatusInternalServerError)
+			return preview.Scope{}, chats.PreviewSubject{}, false
+		}
 		writeErrorCode(w, http.StatusNotImplemented, "Browser Preview is unavailable on this Tandem server.", "preview_unsupported")
 		return preview.Scope{}, chats.PreviewSubject{}, false
 	}
-	scope, subject, err := s.previewScope(r.PathValue("id"), queryStrings(r, args, "branch"), queryStrings(r, args, "sid"))
+	scope, subject, err := s.previewScope(chat, queryStrings(r, args, "branch"), queryStrings(r, args, "sid"))
 	if err != nil {
 		writePreviewError(w, err)
 		return scope, subject, false
@@ -193,6 +198,8 @@ func (s *Server) callPreview(scope preview.Scope, subject chats.PreviewSubject, 
 
 func writePreviewError(w http.ResponseWriter, err error) {
 	switch code := preview.ErrorCode(err); code {
+	case "":
+		fail(w, err, http.StatusBadRequest)
 	case "approval_missing", "preview_missing":
 		writeErrorCode(w, http.StatusNotFound, err.Error(), code)
 	case "controlled", "not_ready", "stopping", "launch_changed", "preview_limit":

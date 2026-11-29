@@ -23,10 +23,12 @@ import (
 var l5Table = []string{
 	"GET /api/hello", "GET /api/events", "GET /api/state",
 	"POST /api/client/flushed",
+	"PATCH /api/settings",
 	"POST /api/groups", "PATCH /api/groups/{id}", "POST /api/groups/{id}/move", "DELETE /api/groups/{id}",
 	"POST /api/groups/{id}/archive", "POST /api/groups/{id}/unarchive",
 	"POST /api/chats",
 	"GET /api/chats/{id}", "GET /api/chats/{id}/items", "GET /api/chats/{id}/tree", "GET /api/chats/{id}/context",
+	"GET /api/chats/{id}/preview", "POST /api/chats/{id}/preview", "GET /api/chats/{id}/preview/frame",
 	"GET /api/chats/{id}/subagents/{sid}/items",
 	"PATCH /api/chats/{id}",
 	"POST /api/chats/{id}/messages", "POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/retry-now", "POST /api/chats/{id}/permission", "POST /api/chats/{id}/open",
@@ -94,7 +96,7 @@ func TestLevel5TableIsTheContracts(t *testing.T) {
 		}
 	}
 	// Every route of the table is one the server registers: none is a name for nothing.
-	e := newEnv(t)
+	e := newRawEnv(t)
 	registered := e.s.routes().patterns
 	for _, r := range ClientRoutes {
 		if !slices.Contains(registered, r) {
@@ -170,6 +172,12 @@ func TestLevel5TableRoutesServeAClient(t *testing.T) {
 	ask("GET /api/hello", "", "", nil, 200, `"featureLevel":7`)
 	ask("GET /api/state", "", "", nil, 200, chat)
 	ask("POST /api/client/flushed", "", "", nil, 200, done)
+	ask("PATCH /api/settings", "", "", `{"removeWorkerClones":true}`, 200, done)
+	e.st.Read(func(s *model.State) {
+		if !s.Settings.RemoveWorkerClones {
+			t.Error("the client's settings change was not saved")
+		}
+	})
 
 	// Groups.
 	gx := l5ID(t, ask("POST /api/groups", "", "", `{"name":"Made by X"}`, 200, `"name":"Made by X"`))
@@ -185,6 +193,9 @@ func TestLevel5TableRoutesServeAClient(t *testing.T) {
 	ask("GET /api/chats/{id}/items", chat, "", nil, 200, `"items":[]`)
 	ask("GET /api/chats/{id}/tree", chat, "", nil, 200, `"current":"main"`)
 	ask("GET /api/chats/{id}/context", chat, "", nil, 409, `{"error":"the context split shows after the first message"}`)
+	ask("GET /api/chats/{id}/preview", chat, "", nil, 501, `"code":"preview_unsupported"`)
+	ask("POST /api/chats/{id}/preview", chat, "", `{"action":"list"}`, 501, `"code":"preview_unsupported"`)
+	ask("GET /api/chats/{id}/preview/frame", chat, "", nil, 501, `"code":"preview_unsupported"`)
 	ask("GET /api/chats/{id}/subagents/{sid}/items", chat, "", nil, 404, `{"error":"no such subagent"}`)
 	ask("PATCH /api/chats/{id}", chat, "", `{"name":"Renamed by X"}`, 200, `"name":"Renamed by X"`)
 	ask("PUT /api/chats/{id}/draft", chat, "?rev=0", `{"text":"typed by X"}`, 200, `"rev":1`)
