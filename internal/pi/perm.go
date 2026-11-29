@@ -16,6 +16,9 @@ func (p *proc) Permission(toolCallID, toolName string, input json.RawMessage, su
 	if agent.TouchesAppDir(input, p.s.AppRoot, p.s.Home) {
 		return false, agent.AppDirDenied
 	}
+	if agent.TouchesSource(toolName, input, p.o.GitWorkspace) {
+		return false, agent.SourceDenied
+	}
 	return true, ""
 }
 

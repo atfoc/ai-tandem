@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"ai-whiteboard/internal/container"
+	"ai-whiteboard/internal/gitworker"
 	"ai-whiteboard/internal/model"
 )
 
@@ -48,6 +49,10 @@ type Applied struct {
 	// tag of it that was.
 	Default bool     `json:"default,omitempty"`
 	Mounts  []string `json:"mounts"`
+	// Pool: the container mounts the pool of Git worker clones (gitworker.PoolDir), which every
+	// account container does without the person adding it. A record from before it is false: such a
+	// container needs a restart to start a Git worker.
+	Pool bool `json:"pool,omitempty"`
 }
 
 // Kind is the account's agent kind.
@@ -75,7 +80,7 @@ func (a Alias) SpecDiffers() bool {
 	if a.Applied == nil {
 		return false
 	}
-	return a.imageDiffers() || !sameFolders(a.Applied.Mounts, a.Mounts)
+	return a.imageDiffers() || !sameFolders(a.Applied.Mounts, a.Mounts) || !a.Applied.Pool
 }
 
 // imageDiffers reports whether the applied image is not the saved one (SpecDiffers). Applied is
@@ -162,7 +167,7 @@ func MCPDir(root, id string) string { return filepath.Join(Dir(root, id), "mcp")
 // mounted folder are the person's.
 func (a Alias) Spec(root string) container.Spec {
 	return container.Spec{Alias: a.ID, Image: a.EffectiveImage(), Dir: Dir(root, a.ID),
-		Mounts: slices.Clone(a.Mounts), User: hostUser()}
+		Mounts: append(slices.Clone(a.Mounts), gitworker.PoolDir(root)), User: hostUser()}
 }
 
 // hostUser is "uid:gid" of this process, "" where there is none (Windows).

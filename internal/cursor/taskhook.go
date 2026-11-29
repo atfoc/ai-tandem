@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"ai-whiteboard/internal/agent"
+	"ai-whiteboard/internal/model"
 )
 
 // cursorDataDir is the app-owned Cursor ACP data directory, a sibling of the store:
@@ -97,11 +98,38 @@ func (s *Spawner) appDirGuard(dataDir, cwd string) (command string, ok bool) {
 	return "if grep -q -F -e " + shellQuote(base) + "; then " + denyEcho(agent.AppDirDenied) + "; else echo '{}'; fi", true
 }
 
+// readTools are the Cursor tools that only read: a Git worker may name its source repository's
+// files with them (see agent.TouchesSource).
+const readTools = `Read|Grep|Glob|LS|ReadFile|SemanticSearch|WebSearch`
+
+// sourceGuard is the hook command that keeps a Git worker out of its source repository: it refuses
+// a call whose payload names the source's Git folder, or names the source's folder with a tool that
+// is not a read. Like appDirGuard it tests the payload's text, so it is as strong as that and no
+// stronger. ok is false for a process that is no Git worker. Each worker has a folder of its own
+// (its clone), so its hooks file is its own.
+func sourceGuard(ws model.GitWorkspace) (command string, ok bool) {
+	if ws.SourceRoot == "" {
+		return "", false
+	}
+	gitArgs := ""
+	for _, g := range []string{ws.SourceGitDir, ws.SourceCommonDir} {
+		if g != "" {
+			gitArgs += " -e " + shellQuote(g)
+		}
+	}
+	deny := denyEcho(agent.SourceDenied)
+	root := shellQuote(ws.SourceRoot)
+	cmd := `p=$(cat); if [ -n "$p" ] && { printf '%s' "$p" | grep -q -F` + gitArgs + `; }; then ` + deny + `; ` +
+		`elif printf '%s' "$p" | grep -q -F -e ` + root + ` && ! printf '%s' "$p" | grep -q -E '"tool_name" *: *"(` + readTools + `)"'; then ` + deny + `; ` +
+		`else echo '{}'; fi`
+	return cmd, true
+}
+
 // writeHooks writes <dataDir>/projects/<slug(cwd)>/.cursor/hooks.json, with fail-closed
 // preToolUse hooks: the deny of Task and the app-folder guard (appDirGuard). cwd is the exact
 // string sent in session/new (SpawnOptions.Cwd), not its realpath. Several denies of one call add
 // up: Cursor refuses a call that any hook refuses.
-func (s *Spawner) writeHooks(dataDir, cwd string) error {
+func (s *Spawner) writeHooks(dataDir, cwd string, ws model.GitWorkspace) error {
 	dir := filepath.Join(dataDir, "projects", cwdSlug(cwd), ".cursor")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -110,6 +138,9 @@ func (s *Spawner) writeHooks(dataDir, cwd string) error {
 	doc.Version = 1
 	doc.Hooks.PreToolUse = []hookEntry{{Command: taskDenyCommand, Matcher: "^Task$", FailClosed: true}}
 	if guard, ok := s.appDirGuard(dataDir, cwd); ok {
+		doc.Hooks.PreToolUse = append(doc.Hooks.PreToolUse, hookEntry{Command: guard, FailClosed: true})
+	}
+	if guard, ok := sourceGuard(ws); ok {
 		doc.Hooks.PreToolUse = append(doc.Hooks.PreToolUse, hookEntry{Command: guard, FailClosed: true})
 	}
 	b, err := json.MarshalIndent(doc, "", "  ")

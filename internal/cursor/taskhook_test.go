@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ai-whiteboard/internal/agent"
+	"ai-whiteboard/internal/model"
 )
 
 func TestCwdSlug(t *testing.T) {
@@ -283,7 +284,7 @@ func TestHookFileIsNotRewritten(t *testing.T) {
 	// Other content (the guard of an app folder with another name) replaces the file: it is a new
 	// file under the old name, never the old one emptied and filled.
 	other := &Spawner{AppRoot: filepath.Join(filepath.Dir(e.s.AppRoot), "other-store"), Home: e.s.Home}
-	if err := other.writeHooks(e.s.cursorDataDir(), e.cwd); err != nil {
+	if err := other.writeHooks(e.s.cursorDataDir(), e.cwd, model.GitWorkspace{}); err != nil {
 		t.Fatal(err)
 	}
 	third, err := os.Stat(path)
@@ -321,7 +322,7 @@ func TestHookFileIsNeverSeenEmpty(t *testing.T) {
 		if other {
 			w = renamed
 		}
-		if err := w.writeHooks(dir, cwd); err != nil {
+		if err := w.writeHooks(dir, cwd, model.GitWorkspace{}); err != nil {
 			t.Error(err)
 		}
 	}
@@ -401,7 +402,7 @@ func TestAppDirGuardLeftOut(t *testing.T) {
 		}
 		s := &Spawner{AppRoot: c.appRoot, Home: filepath.Join(root, "home")}
 		dir := s.cursorDataDir()
-		if err := s.writeHooks(dir, c.cwd); err != nil {
+		if err := s.writeHooks(dir, c.cwd, model.GitWorkspace{}); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		doc := readHooks(t, dir, c.cwd)
@@ -532,7 +533,7 @@ func TestHookFileContent(t *testing.T) {
 	}
 	s := &Spawner{AppRoot: filepath.Join(root, "me", ".ai-whiteboard"), Home: filepath.Join(root, "me")}
 	dir := s.cursorDataDir()
-	if err := s.writeHooks(dir, cwd); err != nil {
+	if err := s.writeHooks(dir, cwd, model.GitWorkspace{}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(hookPath(dir, cwd))

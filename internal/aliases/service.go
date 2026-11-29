@@ -12,6 +12,7 @@ import (
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/claude"
 	"ai-whiteboard/internal/container"
+	"ai-whiteboard/internal/gitworker"
 	"ai-whiteboard/internal/model"
 )
 
@@ -224,6 +225,11 @@ func (s *Service) accountOf(a model.AgentKind) (Alias, bool) {
 
 // mkdirs makes the account's folders, 0700.
 func (s *Service) mkdirs(id string) error {
+	// The pool of Git worker clones is mounted in every container: Docker would make a missing
+	// folder as root.
+	if err := os.MkdirAll(gitworker.PoolDir(s.root), 0o700); err != nil {
+		return err
+	}
 	for _, d := range []string{Dir(s.root, id), ClaudeDir(s.root, id), HomeDir(s.root, id), MCPDir(s.root, id)} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
 			return err
@@ -237,7 +243,7 @@ func (s *Service) mkdirs(id string) error {
 
 // applied is what a container made from a's saved spec has.
 func applied(a Alias) *Applied {
-	return &Applied{Image: a.EffectiveImage(), Default: a.Image == "", Mounts: slices.Clone(a.Mounts)}
+	return &Applied{Image: a.EffectiveImage(), Default: a.Image == "", Mounts: slices.Clone(a.Mounts), Pool: true}
 }
 
 // sameApplied reports whether x and y say the same (both nil, or the same fields).
@@ -245,7 +251,7 @@ func sameApplied(x, y *Applied) bool {
 	if x == nil || y == nil {
 		return x == y
 	}
-	return x.Image == y.Image && x.Default == y.Default && slices.Equal(x.Mounts, y.Mounts)
+	return x.Image == y.Image && x.Default == y.Default && x.Pool == y.Pool && slices.Equal(x.Mounts, y.Mounts)
 }
 
 // syncApplied brings the record's Applied in line with the account's container as info shows
@@ -938,6 +944,14 @@ func (s *Service) CheckFolder(a model.AgentKind, cwd string) error {
 	}
 	s.mu.Unlock()
 	refuse := &MountError{Account: al.Name, Folder: cwd}
+	if Under([]string{gitworker.PoolDir(s.root)}, cwd) {
+		// A Git worker's clone: every container has the pool once it was made with it.
+		if running && al.Applied != nil && !al.Applied.Pool {
+			refuse.Pending = true
+			return refuse
+		}
+		return nil
+	}
 	if running && al.SpecDiffers() {
 		if Under(al.Applied.Mounts, cwd) {
 			return nil

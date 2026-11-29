@@ -22,6 +22,7 @@ import (
 	"ai-whiteboard/internal/claude"
 	"ai-whiteboard/internal/container"
 	"ai-whiteboard/internal/container/containertest"
+	"ai-whiteboard/internal/gitworker"
 	"ai-whiteboard/internal/model"
 )
 
@@ -307,14 +308,15 @@ func TestAccountChatsThroughTheStandInDocker(t *testing.T) {
 		t.Fatalf("the account after the login: %+v", got)
 	}
 
-	// (b) The container: exactly the account's folder and the mounted one, Docker's host name of
+	// (b) The container: exactly the account's folder, the mounted one and the pool of Git worker clones, Docker's host name of
 	// the host, the person's uid:gid, an init, the labels.
 	name := container.Name(id)
 	ctr, ok := a.docker.Container(name)
 	if !ok || len(a.docker.CallsOf("create")) != 1 {
 		t.Fatalf("containers %+v, creates %q: want one create of %s", a.docker.Containers(), a.docker.CallsOf("create"), name)
 	}
-	if want := []string{aliasDir + ":" + aliasDir, mounted + ":" + mounted}; !slices.Equal(ctr.Binds, want) {
+	pool := gitworker.PoolDir(a.dir) // every container has the pool of Git worker clones
+	if want := []string{aliasDir + ":" + aliasDir, mounted + ":" + mounted, pool + ":" + pool}; !slices.Equal(ctr.Binds, want) {
 		t.Fatalf("the container's mounts %q, want exactly %q", ctr.Binds, want)
 	}
 	if want := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()); ctr.User != want || !ctr.Init ||

@@ -15,6 +15,7 @@ import (
 	"ai-whiteboard/internal/aliases/aliasestest"
 	"ai-whiteboard/internal/claude"
 	"ai-whiteboard/internal/container"
+	"ai-whiteboard/internal/gitworker"
 )
 
 var _ AliasAPI = (*aliases.Service)(nil)
@@ -242,7 +243,7 @@ func TestAliasEditRoute(t *testing.T) {
 	if c.Restart != aliases.RestartDone || c.Alias.RestartNeeded || c.Alias.Container.State != aliases.ContainerRunning {
 		t.Fatalf("done: %+v", c)
 	}
-	if sp, _ := e.cont.Spec(v.ID); !slices.Equal(sp.Mounts, []string{d1, d2}) || e.cont.Count("recreate "+v.ID) != 1 {
+	if sp, _ := e.cont.Spec(v.ID); !slices.Equal(sp.Mounts, []string{d1, d2, gitworker.PoolDir(e.root)}) || e.cont.Count("recreate "+v.ID) != 1 {
 		t.Fatalf("container after the recreate: %+v, calls %v", sp, e.cont.Calls())
 	}
 }
@@ -281,7 +282,7 @@ func TestAliasEditBusyAndRestartRoute(t *testing.T) {
 	if c.Restart != aliases.RestartDone || c.Alias.RestartNeeded || len(c.Alias.Pending) != 0 || !slices.Contains(e.work.Stopped(), v.Kind) {
 		t.Fatalf("forced restart: %+v, stopped %v", c, e.work.Stopped())
 	}
-	if sp, _ := e.cont.Spec(v.ID); !slices.Equal(sp.Mounts, []string{d}) {
+	if sp, _ := e.cont.Spec(v.ID); !slices.Equal(sp.Mounts, []string{d, gitworker.PoolDir(e.root)}) {
 		t.Fatalf("container after the forced restart: %+v", sp)
 	}
 	e.wantRefusal("POST", "/api/aliases/a_nothere/restart", "", 404, "not_found", "")

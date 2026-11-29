@@ -128,7 +128,7 @@ func (s *Spawner) start(o agent.SpawnOptions, deadline time.Time) (*proc, error)
 	// Hook file is read once when session/new or session/load builds session resources, so write
 	// it before Start. Isolate this process with an app-owned CURSOR_DATA_DIR (not ~/.cursor).
 	dataDir := s.cursorDataDir()
-	if err := s.writeHooks(dataDir, o.Cwd); err != nil {
+	if err := s.writeHooks(dataDir, o.Cwd, o.GitWorkspace); err != nil {
 		return nil, fmt.Errorf("cannot write Cursor hooks: %w", err)
 	}
 	conn, err := Start(s.bin(), []string{"acp"}, o.Cwd, "CURSOR_DATA_DIR="+dataDir)
@@ -1003,6 +1003,12 @@ func (p *proc) onRequest(id json.RawMessage, method string, params json.RawMessa
 	if agent.TouchesAppDir(params, p.s.AppRoot, p.s.Home) {
 		p.conn.Reply(id, selected(reject), nil)
 		return
+	}
+	if p.o.GitWorkspace.SourceRoot != "" {
+		if name, input := p.normalizeTool(tc); agent.TouchesSource(name, input, p.o.GitWorkspace) {
+			p.conn.Reply(id, selected(reject), nil)
+			return
+		}
 	}
 	rid := "p" + strconv.FormatInt(p.permSeq.Add(1), 10)
 	p.perms.Store(rid, permEntry{id: id, allow: allow, reject: reject})

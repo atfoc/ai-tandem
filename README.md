@@ -153,8 +153,8 @@ Each subagent is a row in the thread that shows what it is doing; a click opens 
 Before the first message you set two limits for the chat: the **depth** (off, or one to three
 levels of subagents starting subagents) and how many may **run at once** (up to 100).
 
-Ask the orchestrator to set `git: true` on `spawn_subagent` and use a Codex worker when you
-want the worker to commit. Tandem clones the chat's repository at its current commit, so commit
+Ask the orchestrator to set `git: true` on `spawn_subagent` when you want the worker to commit.
+It works with every agent: Claude, Cursor, pi and Codex. Tandem clones the chat's repository at its current commit, so commit
 any changes the worker needs before spawning it. The worker can create branches, stage files, and
 commit inside its clone using the server user's Git author identity or one supplied with the task.
 When the worker's run ends (it finishes, fails, is stopped or is paused), Tandem imports each branch
@@ -173,8 +173,24 @@ them. When Codex offers a Git worker approval card, **Allow** with session appro
 covers later `spawn_subagent` calls from the same running Codex session. This covers both Git and
 ordinary workers. Session approval lasts until the Codex process restarts.
 
-Tandem keeps the clone under the sibling directory `<Whiteboard state directory>-workers` for
-resume. Clones are kept by default. Under **Settings › Agents › Git worker clones**, turn on
+A Git worker may not write to the chat's repository or touch its Git folder. For Codex that is
+its sandbox. For Claude, Cursor and pi it is a check of what a tool call names, as strong as the
+check that keeps agents out of Tandem's own folder and no stronger: a call that names the
+repository's Git folder, or names the repository with a tool that is not a read, is refused
+without a card. Reading the repository's files is allowed. It is not a wall around the process:
+a shell command can still reach the repository by a path it does not spell out. Only the import
+above puts commits there.
+
+On a Claude account, which runs in a Docker container, the folder of the clones is mounted in
+every container without you adding it, and is not listed among the account's folders. A container
+made before this needs one restart (the account shows "Restart needed") before it can run a Git
+worker, and a Git worker started sooner is refused with the restart message. Any chat on that
+account can read the clones too: they are copies of your own repositories.
+
+Tandem keeps the clone under the directory `tandem-worker-clones`, beside the Whiteboard state
+directory, for resume. Its name has none of the state directory's name, which the guards refuse in
+any path an agent names. Clones that Codex workers made earlier, under
+`<Whiteboard state directory>-workers`, stay where they are and still resume and import. Clones are kept by default. Under **Settings › Agents › Git worker clones**, turn on
 **Remove clones when their chat is deleted**: a clone then goes with its chat, once its branches
 were imported. A clone whose last import failed is kept, and the imported branches stay in the
 repository.

@@ -12,7 +12,7 @@ func TestRestartRules(t *testing.T) {
 	if a.SpecDiffers() || a.Pending() != nil {
 		t.Fatal("an account with no container differs or has pending folders")
 	}
-	a.Applied = &Applied{Image: container.DefaultImage(), Mounts: []string{"/w/two/", "/w/one"}}
+	a.Applied = &Applied{Image: container.DefaultImage(), Mounts: []string{"/w/two/", "/w/one"}, Pool: true}
 	if a.SpecDiffers() || len(a.Pending()) != 0 {
 		t.Fatalf("the same mounts in another order differ: %v", a.Pending())
 	}
@@ -39,7 +39,7 @@ func TestSpecDiffersAfterAnUpdate(t *testing.T) {
 		t.Fatal("the test's old tag is the default")
 	}
 	a := Alias{ID: "a_k3j2m9x0", Mounts: []string{"/w/one"},
-		Applied: &Applied{Image: old, Default: true, Mounts: []string{"/w/one"}}}
+		Applied: &Applied{Image: old, Default: true, Mounts: []string{"/w/one"}, Pool: true}}
 	if a.SpecDiffers() || len(a.Pending()) != 0 {
 		t.Fatal("an old tag of the default image differs")
 	}

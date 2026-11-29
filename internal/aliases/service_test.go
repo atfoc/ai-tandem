@@ -16,6 +16,7 @@ import (
 	"ai-whiteboard/internal/aliases/aliasestest"
 	"ai-whiteboard/internal/claude"
 	"ai-whiteboard/internal/container"
+	"ai-whiteboard/internal/gitworker"
 	"ai-whiteboard/internal/model"
 	"ai-whiteboard/internal/server"
 	"ai-whiteboard/internal/usable"
@@ -299,7 +300,8 @@ func TestEditStoppedDeferredThenEnsureApplies(t *testing.T) {
 	if rec.Applied == nil || !slices.Equal(rec.Applied.Mounts, []string{m2}) {
 		t.Errorf("applied = %+v, want %v", rec.Applied, []string{m2})
 	}
-	if got, _ := e.cont.Spec(v.ID); !slices.Equal(got.Mounts, []string{m2}) {
+	// The container has the account's folders and, always, the pool of Git worker clones.
+	if got, _ := e.cont.Spec(v.ID); !slices.Equal(got.Mounts, []string{m2, gitworker.PoolDir(e.root)}) {
 		t.Errorf("container mounts %v", got.Mounts)
 	}
 }

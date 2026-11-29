@@ -84,3 +84,44 @@ func TestGitWorkerKeepsCloneOnResume(t *testing.T) {
 		t.Fatalf("resumed with %+v, want session and binding %+v", opts, binding)
 	}
 }
+
+// Every agent's subagent can be a Git worker: it starts in its own clone, in a pool whose path
+// the app-folder guard does not match, and is resumed in it.
+func TestGitWorkerOfEveryAgentStartsInItsClone(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is required to provision a worker")
+	}
+	for _, kind := range []model.AgentKind{model.Claude, model.Cursor, model.Pi, model.Codex} {
+		t.Run(string(kind), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			run := func(dir string, args ...string) {
+				t.Helper()
+				cmd := exec.Command("git", append([]string{"-c", "user.name=Worker Test", "-c", "user.email=test@example.invalid",
+					"-c", "commit.gpgsign=false"}, args...)...)
+				cmd.Dir = dir
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %v\n%s", args, err, out)
+				}
+			}
+			run(e.cwd, "init", "-q")
+			run(e.cwd, "commit", "-q", "--allow-empty", "-m", "Base")
+			spawner, processes := &fakeSpawner{}, 1
+			if kind == model.Claude {
+				spawner, processes = e.claude, 2 // the parent chat's process is Claude's too
+			}
+			e.m.Spawners[kind] = spawner
+			id, _ := e.idleParent()
+			sa := e.spawn(id, SpawnSubRequest{Prompt: "commit", Kind: kind, Git: true})
+			child := waitChild(t, spawner, processes)
+			binding := sa.GitWorkspace
+			if binding.Path == "" || child.opts.Cwd != binding.Path || child.opts.GitWorkspace != binding {
+				t.Fatalf("worker binding %+v, options %+v", binding, child.opts)
+			}
+			if agent.TouchesAppDir([]byte(`{"command":"ls `+binding.Path+`"}`), e.m.Store.P.Root, "") {
+				t.Fatalf("the app-folder guard refuses the clone %s", binding.Path)
+			}
+		})
+	}
+}

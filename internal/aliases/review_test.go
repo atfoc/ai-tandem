@@ -43,7 +43,7 @@ func TestAppliedRecordedWhenTheStartFails(t *testing.T) {
 	if _, err := e.svc.RunnerFor(v.Kind).Command(context.Background(), m, nil, []string{"true"}); err == nil {
 		t.Fatal("Command with a failing start: no error")
 	}
-	want := &aliases.Applied{Image: container.DefaultImage(), Default: true, Mounts: []string{m}}
+	want := &aliases.Applied{Image: container.DefaultImage(), Default: true, Mounts: []string{m}, Pool: true}
 	if rec, _ := e.record(v.ID); !reflect.DeepEqual(rec.Applied, want) {
 		t.Fatalf("applied after a failed start = %+v, want %+v", rec.Applied, want)
 	}
@@ -86,7 +86,7 @@ func TestAppliedFollowsTheContainersLabel(t *testing.T) {
 	}
 	e.cont.SetState(v.ID, container.StateRunning, a.Spec(e.root))
 	e.start(v)
-	want := &aliases.Applied{Image: container.DefaultImage(), Default: true, Mounts: []string{m}}
+	want := &aliases.Applied{Image: container.DefaultImage(), Default: true, Mounts: []string{m}, Pool: true}
 	if rec, _ := e.record(v.ID); !reflect.DeepEqual(rec.Applied, want) {
 		t.Fatalf("applied = %+v, want %+v", rec.Applied, want)
 	}

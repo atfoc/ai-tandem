@@ -137,10 +137,6 @@ func (m *Manager) SpawnSubagent(chatID string, req SpawnSubRequest) (model.Subag
 		unlock()
 		return model.Subagent{}, err
 	}
-	if req.Git && kind != model.Codex {
-		unlock()
-		return model.Subagent{}, errors.New("git mode requires a Codex subagent")
-	}
 	// The chat's cap on running subagents, last of the refusals: counting and recording the new
 	// one are one step under c.mu, so two spawns at once cannot both take the last place. A
 	// refused spawn leaves no record and starts no process, and is not queued.
@@ -285,6 +281,16 @@ func (m *Manager) startSub(chatID, sid string, kind model.AgentKind, opts agent.
 	sp := m.spawner(kind)
 	if sp == nil {
 		return fmt.Errorf("no spawner for agent %q", kind)
+	}
+	if opts.GitWorkspace.Path != "" {
+		// Every agent's clone is checked on every launch, resume included: a moved or replaced
+		// clone must never become a worker's folder.
+		if opts.Cwd != opts.GitWorkspace.Path {
+			return errors.New("a Git worker must start in its clone")
+		}
+		if err := gitworker.Validate(m.Store.P.Root, opts.GitWorkspace); err != nil {
+			return err
+		}
 	}
 	ag, err := sp.Spawn(opts)
 	if err != nil {

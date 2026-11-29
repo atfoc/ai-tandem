@@ -130,8 +130,9 @@ type proc struct {
 	events         chan agent.Event // buffered 1024
 	inventory      atomic.Pointer[[]agent.ToolStatus]
 	previewEnabled bool
-	perms          sync.Map // request id → can_use_tool request (pending)
-	replies        sync.Map // request id → chan controlReply: our control requests waiting for their answer
+	ws             model.GitWorkspace // the Git worker clone and its source; zero for any other process
+	perms          sync.Map           // request id → can_use_tool request (pending)
+	replies        sync.Map           // request id → chan controlReply: our control requests waiting for their answer
 	stderr         *bytes.Buffer
 	s              *Spawner
 	done           chan struct{} // closed once the process has been waited for
@@ -187,6 +188,7 @@ func (s *Spawner) Args(o agent.SpawnOptions) []string {
 		args = append(args, "--effort", o.Effort)
 	}
 	disallowed := append(AppDirRules(s.AppRoot, s.Home), "Task", "Agent")
+	disallowed = append(disallowed, SourceRules(o.GitWorkspace)...)
 	args = append(args, "--disallowedTools", strings.Join(disallowed, ","))
 	if o.MCP != nil {
 		// The path of a file, never the configuration itself: it holds the token, and any process
@@ -340,6 +342,23 @@ func AppDirRules(root, home string) []string {
 	return []string{"Read(" + p + "/**)", "Edit(" + p + "/**)", "Write(" + p + "/**)", "Bash(*" + base + "*)"}
 }
 
+// SourceRules are Claude permission rules that keep a Git worker out of its source repository:
+// no writes inside it, no read of its Git folder, no shell command naming it. Reading its files
+// stays allowed. None for a process that is no Git worker.
+func SourceRules(ws model.GitWorkspace) []string {
+	if ws.SourceRoot == "" {
+		return nil
+	}
+	abs := func(p string) string { return "//" + strings.TrimPrefix(p, "/") }
+	rules := []string{"Edit(" + abs(ws.SourceRoot) + "/**)", "Write(" + abs(ws.SourceRoot) + "/**)", "Bash(*" + ws.SourceRoot + "*)"}
+	for _, g := range []string{ws.SourceGitDir, ws.SourceCommonDir} {
+		if g != "" {
+			rules = append(rules, "Read("+abs(g)+"/**)")
+		}
+	}
+	return rules
+}
+
 // under reports whether path lies strictly inside dir, and returns it relative to dir (with "/").
 func under(dir, path string) (string, bool) {
 	if dir == "" || path == "" {
@@ -373,6 +392,7 @@ func (s *Spawner) start(o agent.SpawnOptions, extra ...string) (*proc, error) {
 	}
 	p := &proc{
 		previewEnabled: o.Preview,
+		ws:             o.GitWorkspace,
 		events:         make(chan agent.Event, 1024),
 		stderr:         &bytes.Buffer{},
 		s:              s,
@@ -578,8 +598,12 @@ func (p *proc) handleControl(m map[string]any) {
 		p.write(deny(id, agent.AppDirDenied)) // no card
 		return
 	}
-	p.perms.Store(id, req)
 	toolName, _ := req["tool_name"].(string)
+	if agent.TouchesSource(toolName, input, p.ws) {
+		p.write(deny(id, agent.SourceDenied)) // no card
+		return
+	}
+	p.perms.Store(id, req)
 	toolID, _ := req["tool_use_id"].(string)
 	p.events <- agent.Event{Kind: agent.EvPermRequest, PermID: id, ToolName: toolName, ToolID: toolID, Input: input,
 		Sub: p.taskTool[str(req["agent_id"])]} // "" for the parent's own requests (no agent_id)

@@ -1,4 +1,4 @@
-// Package gitworker provisions the independent clones used by Codex subagents.
+// Package gitworker provisions the independent clones used by Git workers, of any agent.
 package gitworker
 
 import (
@@ -13,6 +13,24 @@ import (
 
 	"ai-whiteboard/internal/model"
 )
+
+// legacyPoolSuffix names the pool of clones made before PoolDir: <state folder>-workers. It held
+// only Codex clones. Its name begins with the app folder's name, which no guard lets an agent use.
+const legacyPoolSuffix = "-workers"
+
+// PoolName is the folder the app makes clones in, beside the app's own folder. Its name must not
+// contain the app folder's base name (Provision checks).
+const PoolName = "tandem-worker-clones"
+
+// PoolDir is the pool of the app whose folder is appRoot: a sibling of it, by its resolved
+// path (symlinks followed, as Provision records clones).
+func PoolDir(appRoot string) string {
+	root, err := canonical(appRoot)
+	if err != nil {
+		root = filepath.Clean(appRoot)
+	}
+	return filepath.Join(filepath.Dir(root), PoolName)
+}
 
 // Provision copies the committed history and checkout on the chat's current HEAD.
 func Provision(appRoot, cwd string) (model.GitWorkspace, error) {
@@ -47,7 +65,12 @@ func Provision(appRoot, cwd string) (model.GitWorkspace, error) {
 		}
 	}
 
-	pool := appRoot + "-workers"
+	pool := PoolDir(appRoot)
+	if base := filepath.Base(appRoot); base != "/" && base != "." && strings.Contains(pool, base) {
+		// Every guard of the app's folder is a match on its base name: a clone whose path has it
+		// would have its own files refused.
+		return model.GitWorkspace{}, fmt.Errorf("worker clone directory %q would match the Whiteboard state directory's name %q", pool, base)
+	}
 	for _, protected := range protectedPaths(appRoot, binding) {
 		if overlaps(pool, protected) {
 			return model.GitWorkspace{}, fmt.Errorf("worker clone directory %q overlaps %q", pool, protected)
@@ -59,7 +82,7 @@ func Provision(appRoot, cwd string) (model.GitWorkspace, error) {
 	if err := checkDirectory(pool); err != nil {
 		return model.GitWorkspace{}, err
 	}
-	binding.Path, err = os.MkdirTemp(pool, "codex-")
+	binding.Path, err = os.MkdirTemp(pool, "worker-")
 	if err != nil {
 		return model.GitWorkspace{}, err
 	}
@@ -94,9 +117,9 @@ func Validate(appRoot string, binding model.GitWorkspace) error {
 	if err != nil {
 		return fmt.Errorf("resolve Whiteboard state directory: %w", err)
 	}
-	pool := root + "-workers"
-	if filepath.Dir(binding.Path) != pool {
-		return fmt.Errorf("worker clone %q is outside %q", binding.Path, pool)
+	// The pool, or the one clones were made in before it was renamed (Codex workers recorded then).
+	if dir := filepath.Dir(binding.Path); dir != PoolDir(root) && dir != root+legacyPoolSuffix {
+		return fmt.Errorf("worker clone %q is outside %q", binding.Path, PoolDir(root))
 	}
 	for _, protected := range protectedPaths(root, binding) {
 		if !filepath.IsAbs(protected) || overlaps(binding.Path, protected) {

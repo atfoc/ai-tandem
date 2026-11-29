@@ -172,7 +172,7 @@ func TestOldDefaultTagNeedsNoRestart(t *testing.T) {
 	v := e.add("Work", m)
 	oldTag := container.DefaultImageRepo + ":0.0.1-old"
 	a, _ := st.Get(v.ID)
-	a.Applied = &aliases.Applied{Image: oldTag, Default: true, Mounts: []string{m}}
+	a.Applied = &aliases.Applied{Image: oldTag, Default: true, Mounts: []string{m}, Pool: true}
 	if err := st.Put(a); err != nil {
 		t.Fatal(err)
 	}

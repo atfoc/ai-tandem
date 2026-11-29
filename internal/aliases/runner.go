@@ -8,6 +8,7 @@ import (
 
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/container"
+	"ai-whiteboard/internal/gitworker"
 )
 
 // accountRunner is the agent.Runner of one account: every claude process of the account runs in
@@ -68,7 +69,7 @@ func (r *accountRunner) Command(ctx context.Context, dir string, env []string, a
 	}
 	if info.Spec != a.Spec(s.root).Hash() && !Under([]string{Dir(s.root, r.id)}, dir) &&
 		(a.Applied == nil || !Under(a.Applied.Mounts, dir)) {
-		return nil, &MountError{Account: a.Name, Folder: dir, Pending: Under(a.Mounts, dir)}
+		return nil, &MountError{Account: a.Name, Folder: dir, Pending: Under(a.Mounts, dir) || Under([]string{gitworker.PoolDir(s.root)}, dir)}
 	}
 
 	runID := container.NewRunID()
