@@ -28,6 +28,13 @@ func (m *Manager) ResumeSubagent(chatID, sid string) (model.Subagent, error) {
 // container, made ready before any lock is taken (prepare, whose error is returned as it came). A
 // start that fails leaves the subagent as it was.
 func (m *Manager) ResumeSubagentBy(chatID, by, sid string) (model.Subagent, error) {
+	return m.restartSub(chatID, by, sid, "")
+}
+
+// restartSub is ResumeSubagentBy; a message makes it the start of message_subagent for a subagent
+// that does not run: its first message is then the orchestrator's message and not "carry on", and a
+// finished subagent may be started again (messaging.go).
+func (m *Manager) restartSub(chatID, by, sid, message string) (model.Subagent, error) {
 	// On a Claude account the subagent's container is made ready first, with no lock held (see
 	// prepare); a refusal there leaves it as it was.
 	if m.Accounts != nil && !m.down.Load() {
@@ -78,7 +85,7 @@ func (m *Manager) ResumeSubagentBy(chatID, by, sid string) (model.Subagent, erro
 		unlock()
 		return model.Subagent{}, ErrNotStarterResume
 	}
-	if err := resumeRefusal(s); err != nil {
+	if err := resumeRefusal(s, message != ""); err != nil {
 		unlock()
 		return model.Subagent{}, err
 	}
@@ -111,7 +118,7 @@ func (m *Manager) ResumeSubagentBy(chatID, by, sid string) (model.Subagent, erro
 		if s.meta.Status != model.SubRunning || s.ag != nil {
 			return nil, false
 		}
-		return m.resumeBlocks(c, s, prev, out), true
+		return m.resumeBlocks(c, s, prev, message, out), true
 	})
 	if err != nil {
 		var out outbox
@@ -131,7 +138,7 @@ func (m *Manager) ResumeSubagentBy(chatID, by, sid string) (model.Subagent, erro
 }
 
 // resumeRefusal is the sentence for a subagent that cannot be resumed, nil for one that can.
-func resumeRefusal(s *sub) error {
+func resumeRefusal(s *sub, messaged bool) error {
 	sa := s.meta
 	switch {
 	case sa.Kind == "":
@@ -145,7 +152,7 @@ func resumeRefusal(s *sub) error {
 			sa.ID, sa.Retry.Attempt, sa.Retry.Of)
 	case sa.Status == model.SubRunning:
 		return fmt.Errorf("subagent %s is running: only a paused or stopped subagent can be resumed", sa.ID)
-	case sa.Status == model.SubCompleted || sa.Status == model.SubFailed:
+	case !messaged && (sa.Status == model.SubCompleted || sa.Status == model.SubFailed):
 		return fmt.Errorf("subagent %s has finished (%s): a finished subagent cannot be resumed; start a new one if more work is needed", sa.ID, sa.Status)
 	case sa.Session == "":
 		return fmt.Errorf("subagent %s cannot be resumed: its session was not recorded (it was started before the app kept subagent sessions)", sa.ID)
@@ -157,7 +164,11 @@ func resumeRefusal(s *sub) error {
 // then the results it is owed (taken now, so s.carry holds them), then the list of the subagents it
 // started that are paused or stopped, which it may resume in turn (goal 4.6; subCarryOnRest).
 // c.mu held.
-func (m *Manager) resumeBlocks(c *Chat, s *sub, prev model.Subagent, out *outbox) []agent.ContentBlock {
+func (m *Manager) resumeBlocks(c *Chat, s *sub, prev model.Subagent, message string, out *outbox) []agent.ContentBlock {
 	blocks := []agent.ContentBlock{{Text: carryOnResumeBlock(prev)}}
+	if message != "" {
+		blocks = []agent.ContentBlock{{Text: orchestratorMessageBlock(message)}}
+		m.noteOrchestratorMessage(c, s, message, out)
+	}
 	return append(blocks, m.subCarryOnRest(c, s, out)...)
 }

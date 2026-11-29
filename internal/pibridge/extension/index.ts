@@ -83,7 +83,7 @@ function killChildren(): void {
   childKillers.clear();
 }
 
-const SPAWN_FAMILY_BARE = new Set(["spawn_subagent", "stop_subagent", "resume_subagent", "list_subagent_models"]);
+const SPAWN_FAMILY_BARE = new Set(["spawn_subagent", "stop_subagent", "resume_subagent", "message_subagent", "list_subagent_models"]);
 
 /** Spawn-family MCP tools must not run sequentially so sibling spawns in one
  *  assistant message can proceed in parallel (plan D2). Board-engine MCP tools
@@ -95,6 +95,7 @@ function isSpawnFamilyTool(name: string): boolean {
     name.endsWith("__spawn_subagent") ||
     name.endsWith("__stop_subagent") ||
     name.endsWith("__resume_subagent") ||
+    name.endsWith("__message_subagent") ||
     name.endsWith("__list_subagent_models")
   ) {
     return true;

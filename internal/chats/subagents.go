@@ -40,6 +40,9 @@ type sub struct {
 	// limitHeld says the server is stopping while s waits for a plan limit: it keeps its record
 	// and is not stopped (limitwait.go).
 	limitHeld bool
+	// msgs are the messages of the agent that started it that wait for its next turn
+	// (messaging.go), in the order they were sent.
+	msgs []string
 }
 
 var ErrNoSubagent = errors.New("no such subagent")
@@ -243,6 +246,7 @@ func (m *Manager) link(c *Chat, otr *transcript.Transcript, parent, tool, sid st
 // turn of it was carrying when it ended, with no model output in that turn, are given up: they
 // are not known to have reached it, and nothing is tried twice for a subagent. c.mu held.
 func (m *Manager) endSub(c *Chat, s *sub, out *outbox) (leftApproval bool) {
+	s.msgs = nil // a message that was still waiting has nobody to read it
 	if d := s.carry; d != nil {
 		s.carry = nil
 		if !d.settled {

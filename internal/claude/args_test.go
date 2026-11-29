@@ -149,7 +149,7 @@ func TestArgsSubProcessThatMaySpawn(t *testing.T) {
 	if v, _ := flag(args, "--disallowedTools"); !strings.Contains(v, ",Task,Agent") { // nesting is spawn_subagent's alone
 		t.Errorf("--disallowedTools of a subagent that may spawn: %q", v)
 	}
-	if v, _ := flag(args, "--append-system-prompt"); v != subSpawnSteering {
+	if v, _ := flag(args, "--append-system-prompt"); v != subSpawnSteering+subMessagedNote {
 		t.Errorf("--append-system-prompt of a subagent that may spawn: %q", v)
 	}
 	for _, want := range []string{
@@ -358,9 +358,9 @@ func TestArgsWholeArgv(t *testing.T) {
 			pinned([]string{"--resume", "s2"}, []string{"--model", "opus"},
 				append(append([]boardtools.Tool{}, boardtools.Tools...), boardtools.SpawnFamily...), cfg, spawnSteering+"\n\nWHITEBOARD PROMPT")},
 		{"a subagent of a board chat", agent.SpawnOptions{SessionID: "s4", Cwd: "/tmp", Model: "sonnet", MCP: mcp, BoardID: "b", Subagent: true, NoSpawn: true},
-			pinned([]string{"--session-id", "s4"}, []string{"--model", "sonnet"}, boardtools.Tools, cfg, spawnSteering+"\n\nWHITEBOARD PROMPT")},
+			pinned([]string{"--session-id", "s4"}, []string{"--model", "sonnet"}, boardtools.Tools, cfg, spawnSteering+subMessagedNote+"\n\nWHITEBOARD PROMPT")},
 		{"a subagent of a plain chat", agent.SpawnOptions{SessionID: "s5", Cwd: "/tmp", Model: "sonnet", MCP: mcp, Subagent: true, NoSpawn: true},
-			pinned([]string{"--session-id", "s5"}, []string{"--model", "sonnet"}, nil, cfg, spawnSteering)},
+			pinned([]string{"--session-id", "s5"}, []string{"--model", "sonnet"}, nil, cfg, spawnSteering+subMessagedNote)},
 	}
 	for _, c := range cases {
 		if got := testSpawner.Args(c.o); !slices.Equal(got, c.want) {

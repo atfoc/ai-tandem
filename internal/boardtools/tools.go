@@ -215,6 +215,20 @@ var SpawnFamily = []Tool{
 		Schema:  obj(props{"sid": str("subagent id from your own spawn_subagent call")}, "sid"),
 		Summary: `{"sid": "<sid>"}`,
 	},
+	{
+		Name: "message_subagent",
+		Description: "Send a message to one subagent that you started, by sid, whatever its state. It returns at once with a receipt and the " +
+			"subagent takes the message as the next thing to act on: a working subagent is steered (or, where it cannot be, the message " +
+			"waits for its next turn), a waiting one starts a turn with it, and a paused, stopped or finished one is started again in " +
+			"its own session with it, knowing its earlier work. The subagent cannot answer during its run: its answer is its report, " +
+			"which comes to you as a message when its run ends, as for spawn_subagent. To ask for a checkpoint, message it to wrap up " +
+			"now and report what it has; a later message carries it on.",
+		Schema: obj(props{
+			"sid":     str("subagent id from your own spawn_subagent call"),
+			"message": str("what the subagent should act on next"),
+		}, "sid", "message"),
+		Summary: `{"sid": "<sid>", "message": "..."}`,
+	},
 }
 
 // UsageTools are the tools every chat's agent and every subagent has, with or without a board or

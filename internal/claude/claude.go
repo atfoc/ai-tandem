@@ -116,10 +116,17 @@ func steering(o agent.SpawnOptions) string {
 	case o.NoSpawn && !o.Subagent:
 		return noSpawnSteering
 	case o.Subagent && !o.NoSpawn:
-		return subSpawnSteering
+		return subSpawnSteering + subMessagedNote
+	case o.Subagent:
+		return spawnSteering + subMessagedNote
 	}
 	return spawnSteering
 }
+
+// subMessagedNote tells a subagent that the agent that started it may message it.
+const subMessagedNote = "\n\nThe agent that started you may send you a message while you work or after you have reported, " +
+	"in a <message-from-orchestrator> block that the app writes: it comes from that agent, not from the user. " +
+	"Act on it next, and answer in your report when your run ends: you have no tool to answer sooner."
 
 type proc struct {
 	cmd            *exec.Cmd

@@ -46,13 +46,15 @@ type fakeAgent struct {
 	strays       []decision // the answers Decide refused
 	interrupts   int
 	closed       bool
-	interruptErr error         // what Interrupt returns
-	sendErr      error         // non-nil: Send refuses the message with it, as an adapter does
-	sendEmits    []agent.Event // what a refusing Send emits before it returns
-	refusals     int           // the messages Send refused
-	sendGate     chan struct{} // non-nil: Send waits for it to close before it takes or refuses a message
-	sendPause    chan struct{} // non-nil: a refusing Send waits for it to close once it has emitted, before it returns
-	sendPaused   chan struct{} // closed when a Send is waiting for sendPause
+	interruptErr error                  // what Interrupt returns
+	sendErr      error                  // non-nil: Send refuses the message with it, as an adapter does
+	sendEmits    []agent.Event          // what a refusing Send emits before it returns
+	refusals     int                    // the messages Send refused
+	sendGate     chan struct{}          // non-nil: Send waits for it to close before it takes or refuses a message
+	sendPause    chan struct{}          // non-nil: a refusing Send waits for it to close once it has emitted, before it returns
+	sendPaused   chan struct{}          // closed when a Send is waiting for sendPause
+	steers       [][]agent.ContentBlock // the messages steered into its turn
+	steerErr     error                  // non-nil: Steer refuses with it
 }
 
 func (a *fakeAgent) Events() <-chan agent.Event { return a.ch }
@@ -203,6 +205,7 @@ type fakeSpawner struct {
 	mu     sync.Mutex
 	agents []*fakeAgent
 	live   bool // the agents answer ContextSplit themselves (Claude)
+	steer  bool // the agents can be steered (agent.Steerer), as Claude's, Codex's and pi's can
 
 	splitReads []agent.SpawnOptions // ReadContextSplit calls
 	liveSplits int                  // ContextSplit calls on its agents
@@ -231,10 +234,33 @@ func (s *fakeSpawner) Spawn(o agent.SpawnOptions) (agent.Agent, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.agents = append(s.agents, a)
+	if s.steer {
+		return &steerFake{a}, nil
+	}
 	if s.live {
 		return &splitAgent{a, s}, nil
 	}
 	return a, nil
+}
+
+// steerFake is a fake agent that can be steered: Steer records the message, or refuses it with
+// steerErr.
+type steerFake struct{ *fakeAgent }
+
+func (a *steerFake) Steer(_ string, b []agent.ContentBlock) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.steerErr != nil {
+		return a.steerErr
+	}
+	a.steers = append(a.steers, b)
+	return nil
+}
+
+func (a *fakeAgent) steered() [][]agent.ContentBlock {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([][]agent.ContentBlock(nil), a.steers...)
 }
 
 // SpawnFork starts an agent as Spawn does, once the gate (if any) is open. The session id is the

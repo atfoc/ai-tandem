@@ -648,6 +648,24 @@ func (r *Relay) callSpawnFamily(caller chats.Caller, name string, args json.RawM
 			return err.Error(), true
 		}
 		return fmt.Sprintf("resumed subagent %s (%s)", sa.ID, sa.Status), false
+	case "message_subagent":
+		var p struct {
+			SID     string `json:"sid"`
+			Message string `json:"message"`
+		}
+		if len(args) > 0 && string(args) != "null" {
+			if err := json.Unmarshal(args, &p); err != nil {
+				return "invalid message_subagent arguments", true
+			}
+		}
+		if strings.TrimSpace(p.SID) == "" {
+			return "sid is required", true
+		}
+		receipt, err := r.Chats.MessageSubagentBy(caller.Meta.ID, caller.SID, p.SID, p.Message)
+		if err != nil {
+			return err.Error(), true
+		}
+		return receipt, false
 	case "list_subagent_models":
 		return r.listSubagentModels(caller, args)
 	default:

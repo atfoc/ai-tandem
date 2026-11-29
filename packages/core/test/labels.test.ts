@@ -23,6 +23,7 @@ test("board tools: running labels", () => {
     ["wait_subagents", {}, "Waiting for subagents"],
     ["stop_subagent", {}, "Stopping subagent"],
     ["resume_subagent", {}, "Resuming subagent"],
+    ["message_subagent", {}, "Messaging subagent"],
     ["list_subagent_models", {}, "Listing subagent models"],
   ];
   for (const [tool, input, want] of cases) {
@@ -46,6 +47,7 @@ test("board tools: done labels", () => {
     ["wait_subagents", {}, undefined, "Waited for subagents"],
     ["stop_subagent", {}, undefined, "Stopped subagent"],
     ["resume_subagent", {}, undefined, "Resumed subagent"],
+    ["message_subagent", {}, undefined, "Messaged subagent"],
     ["list_subagent_models", {}, undefined, "Listed subagent models"],
   ];
   for (const [tool, input, result, want] of cases) {

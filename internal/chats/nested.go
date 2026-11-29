@@ -168,7 +168,7 @@ func (m *Manager) tellPaused(c *Chat, k *sub, out *outbox, aft *after) {
 // go to it at once, in a turn that takes it out of waiting again (the delivery is added to aft).
 // When only background work that has ended holds it, the quiet wait is armed (armBgQuiet). c.mu held.
 func (m *Manager) subWaits(c *Chat, s *sub, out *outbox, aft *after) bool {
-	if runningKids(c, s.meta.ID) == 0 && len(owedTo(c, s.meta.ID)) == 0 && len(unlisted(c, s)) == 0 && !s.bg.holds() {
+	if runningKids(c, s.meta.ID) == 0 && len(owedTo(c, s.meta.ID)) == 0 && len(unlisted(c, s)) == 0 && !s.bg.holds() && len(s.msgs) == 0 {
 		return false
 	}
 	if tr, err := m.subTr(c, s); err == nil {
@@ -235,7 +235,7 @@ func (m *Manager) deliverSub(c *Chat, s *sub, out *outbox) *carry {
 	if c.deleted || c.tr == nil || !s.app || s.meta.Status != model.SubRunning || !s.meta.Waiting || s.ag == nil || s.carry != nil {
 		return nil
 	}
-	if len(owedTo(c, s.meta.ID)) == 0 && len(unlisted(c, s)) == 0 {
+	if len(owedTo(c, s.meta.ID)) == 0 && len(unlisted(c, s)) == 0 && len(s.msgs) == 0 {
 		return nil
 	}
 	tr, err := m.subTr(c, s)
@@ -243,12 +243,16 @@ func (m *Manager) deliverSub(c *Chat, s *sub, out *outbox) *carry {
 		log.Printf("chats: subagent %s/%s: %v", c.meta.ID, s.meta.ID, err)
 		return nil
 	}
+	// The messages of the agent that started it come first, in the order they were sent.
 	d, taken, ups := m.takeSubOwed(c, s, tr, out)
+	blocks, msgUps := drainMessages(s, tr)
+	ups = append(ups, msgUps...)
 	if d == nil {
 		d = &carry{sub: s.meta.ID, ag: s.ag}
 	} else {
-		d.blocks = []agent.ContentBlock{{Text: resultsBlock(taken, runningKids(c, s.meta.ID), false, true)}}
+		blocks = append(blocks, agent.ContentBlock{Text: resultsBlock(taken, runningKids(c, s.meta.ID), false, true)})
 	}
+	d.blocks = blocks
 	if list := pausedOrStopped(c, s.meta.ID); len(list) > 0 {
 		d.blocks = append(d.blocks, agent.ContentBlock{Text: pausedListBlock(list, false)})
 		for _, k := range list {
