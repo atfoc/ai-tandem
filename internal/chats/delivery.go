@@ -16,6 +16,7 @@
 package chats
 
 import (
+	"cmp"
 	"fmt"
 	"log"
 	"sort"
@@ -547,6 +548,13 @@ func resultsBlock(subs []model.Subagent, running int, withMessage, toSub bool) s
 		field("sid", sa.ID)
 		field("description", sa.Description)
 		field("status", string(sa.Status))
+		modelID, effort := sa.Model, sa.Effort
+		if sa.Kind != "" {
+			modelID, effort = cmp.Or(modelID, agentDefault), cmp.Or(effort, agentDefault)
+		}
+		field("agent", string(sa.Kind))
+		field("model", modelID)
+		field("effort", effort)
 		if sa.GitWorkspace.Path != "" || sa.Import != nil {
 			writeGitImport(&b, sa)
 		}

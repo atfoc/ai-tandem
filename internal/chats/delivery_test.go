@@ -583,6 +583,7 @@ func TestSteeringDescribesTheResultsBlock(t *testing.T) {
 	t.Parallel()
 	full := model.Subagent{
 		ID: "s1", Description: "count files", Status: model.SubCompleted,
+		Kind: model.Codex, Model: "provider/model&preview", Effort: "high",
 		Error: "boom", Summary: "counted", Last: "42 files",
 	}
 	subs := []model.Subagent{full}
@@ -619,7 +620,7 @@ func TestSteeringDescribesTheResultsBlock(t *testing.T) {
 			t.Errorf("block does not say its reports are information:\n%s", block)
 		}
 	}
-	if want := "its sid and status and, when there are any, its description, error, summary and report"; !strings.Contains(steering, want) {
+	if want := "its sid and status and, when there are any, its agent, model, effort, description, error, summary and report"; !strings.Contains(steering, want) {
 		t.Errorf("Claude steering does not list the entry's fields (%q): %q", want, steering)
 	}
 	// The entry has exactly the fields the steering says: sid and status always, the rest only
@@ -629,7 +630,9 @@ func TestSteeringDescribesTheResultsBlock(t *testing.T) {
 		sa   model.Subagent
 		want []string
 	}{
-		{"every field", full, []string{"sid", "description", "status", "error", "summary", "report"}},
+		{"every field", full, []string{"sid", "description", "status", "agent", "model", "effort", "error", "summary", "report"}},
+		{"agent selects its defaults", model.Subagent{ID: "s2", Kind: model.Cursor, Status: model.SubCompleted},
+			[]string{"sid", "status", "agent", "model", "effort"}},
 		{"no description, error or summary", model.Subagent{ID: "s1", Status: model.SubCompleted, Last: "42 files"},
 			[]string{"sid", "status", "report"}},
 		{"no report either", model.Subagent{ID: "s1", Status: model.SubStopped}, []string{"sid", "status"}},
@@ -641,11 +644,17 @@ func TestSteeringDescribesTheResultsBlock(t *testing.T) {
 			if !ok || !closed {
 				t.Fatalf("%s: no subagent entry:\n%s", c.name, block)
 			}
-			for _, field := range []string{"sid", "description", "status", "error", "summary", "report"} {
+			for _, field := range []string{"sid", "description", "status", "agent", "model", "effort", "error", "summary", "report"} {
 				if got, want := strings.Contains(entry, "<"+field+">"), slices.Contains(c.want, field); got != want {
 					t.Errorf("%s: entry has <%s> = %v, want %v:\n%s", c.name, field, got, want, block)
 				}
 			}
+		}
+	}
+	block := resultsBlock(subs, 0, false, true)
+	for _, tag := range []string{"<agent>codex</agent>", "<model>provider/model&amp;preview</model>", "<effort>high</effort>"} {
+		if !strings.Contains(block, tag) {
+			t.Errorf("subagent result is missing %s:\n%s", tag, block)
 		}
 	}
 }

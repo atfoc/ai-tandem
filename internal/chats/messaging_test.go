@@ -127,7 +127,7 @@ func TestMessageFinishedStartsAgain(t *testing.T) {
 		t.Fatalf("not finished: %+v", prev)
 	}
 	receipt, err := e.m.MessageSubagentBy(id, "", k.ID, "export your patch")
-	if err != nil || !strings.Contains(receipt, "started it again") {
+	if err != nil || !strings.Contains(receipt, "started it again on claude, model sonnet, effort high") {
 		t.Fatalf("receipt %q, err %v", receipt, err)
 	}
 	n := waitChild(t, e.claude, 3)

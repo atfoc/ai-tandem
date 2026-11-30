@@ -155,7 +155,7 @@ func TestContinueResumesPausedLead(t *testing.T) {
 
 	mu.Lock()
 	defer mu.Unlock()
-	if want := fmt.Sprintf("resumed subagent %s (running)", lead.ID); seen["resume"] != want || seen["resume error"] != "false" {
+	if want := fmt.Sprintf("resumed subagent %s (running) on claude, model sonnet, effort high", lead.ID); seen["resume"] != want || seen["resume error"] != "false" {
 		t.Fatalf("resume_subagent answered %q (error %s), want %q; the agent's message:\n%s", seen["resume"], seen["resume error"], want, seen["continue"])
 	}
 	got := seen["lead turn"]

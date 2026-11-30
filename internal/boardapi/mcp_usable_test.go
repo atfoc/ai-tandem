@@ -30,7 +30,7 @@ func TestSpawnToolsNameOnlyUsableAgents(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	var mu sync.Mutex
-	have := map[string]bool{"claude": true, "pi": true}
+	have := map[string]bool{"claude": true, "codex": true, "pi": true}
 	look := func(bin string) (string, error) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -39,16 +39,23 @@ func TestSpawnToolsNameOnlyUsableAgents(t *testing.T) {
 		}
 		return "/bin/" + bin, nil
 	}
-	set := usable.NewWith(map[model.AgentKind]string{model.Claude: "claude", model.Cursor: "cursor", model.Pi: "pi"}, look)
+	set := usable.NewWith(map[model.AgentKind]string{model.Claude: "claude", model.Cursor: "cursor", model.Codex: "codex", model.Pi: "pi"}, look)
 	e.relay.Chats.Agents = set
 	_, plain := e.createPlain()
 
 	// A plain chat and a chat on a board list the same spawn tools.
 	for _, token := range []string{plain, e.token} {
-		want := map[string][]any{"spawn_subagent": {"claude", "pi"}, "list_subagent_models": {"claude", "pi"}}
+		want := map[string][]any{"spawn_subagent": {"claude", "codex", "pi"}, "list_subagent_models": {"claude", "codex", "pi"}}
 		if got := e.agentEnums(token); !reflect.DeepEqual(got, want) {
 			t.Fatalf("agent enums = %v, want %v", got, want)
 		}
+	}
+	if header := e.modelLines(plain, `{}`)[0]; !strings.HasPrefix(header, "claude:") ||
+		!strings.Contains(header, `call list_subagent_models with agent "codex" or agent "pi"`) || strings.Contains(header, "cursor") {
+		t.Errorf("model-list header for omitted agent: %q", header)
+	}
+	if header := e.modelLines(plain, `{"agent":"claude"}`)[0]; header != "claude: 4 models." {
+		t.Errorf("model-list header for explicit agent: %q", header)
 	}
 	for _, name := range []string{"spawn_subagent", "list_subagent_models"} {
 		args := `{"agent":"cursor"}`
@@ -56,7 +63,7 @@ func TestSpawnToolsNameOnlyUsableAgents(t *testing.T) {
 			args = `{"prompt":"do it","agent":"cursor"}`
 		}
 		text, isErr, status := e.toolsCall(plain, name, args)
-		if status != 200 || !isErr || !strings.Contains(text, `agent "cursor" cannot be used on this server`) || !strings.Contains(text, "Usable: claude, pi") {
+		if status != 200 || !isErr || !strings.Contains(text, `agent "cursor" cannot be used on this server`) || !strings.Contains(text, "Usable: claude, codex, pi") {
 			t.Fatalf("%s for an agent outside the list: status %d, isErr %v, %q", name, status, isErr, text)
 		}
 	}

@@ -182,8 +182,8 @@ func TestListModelsForAccount(t *testing.T) {
 
 	// From a chat on the account, an omitted agent is the account.
 	_, tok := e.createChat(work)
-	if got := e.modelLines(tok, `{}`); got[0] != lines[0] {
-		t.Fatalf("own agent: header %q", got[0])
+	if got, want := e.modelLines(tok, `{}`)[0], lines[0]+modelListOtherAgents+`agent "claude".`; got != want {
+		t.Fatalf("own agent: header %q, want %q", got, want)
 	}
 }
 

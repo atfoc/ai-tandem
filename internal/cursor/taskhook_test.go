@@ -514,7 +514,7 @@ const chatHookFile = `{
         "failClosed": true
       },
       {
-        "command": "if grep -q -F -e '.ai-whiteboard'; then echo '{\"permission\":\"deny\",\"user_message\":\"AI Whiteboard does not allow agents to touch its own folder. Use the board tools.\"}'; else echo '{}'; fi",
+        "command": "if grep -q -F -e '.ai-whiteboard'; then echo '{\"permission\":\"deny\",\"user_message\":\"Tandem protects its own data folder. A command that names it anywhere is refused in full without asking the user. Git worker commits arrive in the source repository under tandem/\\u003csid\\u003e/.\"}'; else echo '{}'; fi",
         "failClosed": true
       }
     ]

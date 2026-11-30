@@ -13,6 +13,11 @@ import (
 	"ai-whiteboard/internal/model"
 )
 
+const modelListOtherAgents = " To list models for another available agent, call list_subagent_models with "
+const claudeModelListHint = modelListOtherAgents + `agent "cursor" or agent "codex" or agent "pi".`
+const cursorModelListHint = modelListOtherAgents + `agent "claude" or agent "codex" or agent "pi".`
+const piModelListHint = modelListOtherAgents + `agent "claude" or agent "cursor" or agent "codex".`
+
 // createChat makes a plain chat of kind and returns its id and token.
 func (e *env) createChat(kind model.AgentKind) (id, token string) {
 	e.t.Helper()
@@ -179,9 +184,18 @@ func TestListModelsEveryChatKindAndAgent(t *testing.T) {
 
 		// An omitted agent is the chat's own.
 		own := e.modelLines(tok, `{"agent":"`+string(from)+`"}`)
+		omitted := slices.Clone(own)
+		switch from {
+		case model.Claude:
+			omitted[0] += claudeModelListHint
+		case model.Cursor:
+			omitted[0] += cursorModelListHint
+		case model.Pi:
+			omitted[0] += piModelListHint
+		}
 		for _, args := range []string{`{}`, `null`, `{"agent":""}`, `{"filter":""}`} {
-			if got := e.modelLines(tok, args); !reflect.DeepEqual(got, own) {
-				t.Fatalf("%s chat, arguments %s: %q, want %q", from, args, got, own)
+			if got := e.modelLines(tok, args); !reflect.DeepEqual(got, omitted) {
+				t.Fatalf("%s chat, arguments %s: %q, want %q", from, args, got, omitted)
 			}
 		}
 		if !strings.HasPrefix(own[0], string(from)+": ") {
@@ -210,7 +224,11 @@ func TestListModelsArguments(t *testing.T) {
 		"Model omitted -> sonnet, effort high.",
 		effortRuleHigh,
 	}, claudeRows...)
-	for _, args := range []string{`{}`, `null`, `{"agent":"claude"}`, `{"agent":null,"filter":null}`} {
+	if got := e.modelLines(e.token, `{"agent":"claude"}`); !reflect.DeepEqual(got, want) {
+		t.Fatalf("explicit agent: %q, want %q", got, want)
+	}
+	want[0] += claudeModelListHint
+	for _, args := range []string{`{}`, `null`, `{"agent":null,"filter":null}`} {
 		if got := e.modelLines(e.token, args); !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s: %q, want %q", args, got, want)
 		}
@@ -425,11 +443,18 @@ func TestListModelsNotKnown(t *testing.T) {
 
 		// A chat of that kind, created while the list was not known: no model, no effort.
 		id, tok := e.createChat(a)
+		ownArgs := fmt.Sprintf(`{"agent":%q}`, a)
 		if _, dModel, dEffort, err := e.relay.Chats.SpawnDefaults(id, a); err != nil || dModel != "" || dEffort != "" {
 			t.Fatalf("%s chat: SpawnDefaults %q %q, %v", a, dModel, dEffort, err)
 		}
-		if got := e.modelLines(tok, `{}`); !reflect.DeepEqual(got, want) {
-			t.Fatalf("%s chat: %q, want %q", a, got, want)
+		omitted := slices.Clone(want)
+		hint := cursorModelListHint
+		if a == model.Pi {
+			hint = piModelListHint
+		}
+		omitted[0] += hint
+		if got := e.modelLines(tok, `{}`); !reflect.DeepEqual(got, omitted) {
+			t.Fatalf("%s chat: %q, want %q", a, got, omitted)
 		}
 
 		// Its own model and effort are passed on to a subagent of its own kind.
@@ -438,7 +463,7 @@ func TestListModelsNotKnown(t *testing.T) {
 			t.Fatal(err)
 		}
 		want[2] = fmt.Sprintf("Model omitted -> this chat's model %s is passed on unchecked; no effort is named, so %s uses its own default effort.", own, a)
-		if got := e.modelLines(tok, `{}`); !reflect.DeepEqual(got, want) {
+		if got := e.modelLines(tok, ownArgs); !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s chat with a model: %q, want %q", a, got, want)
 		}
 		// That model is now the one last picked for a chat of that kind, which is what a chat
@@ -451,7 +476,7 @@ func TestListModelsNotKnown(t *testing.T) {
 			t.Fatal(err)
 		}
 		want[2] = fmt.Sprintf("Model omitted -> this chat's model %s and effort low are passed on unchecked.", own)
-		if got := e.modelLines(tok, `{}`); !reflect.DeepEqual(got, want) {
+		if got := e.modelLines(tok, ownArgs); !reflect.DeepEqual(got, want) {
 			t.Fatalf("%s chat with a model and an effort: %q, want %q", a, got, want)
 		}
 		want[2] = fmt.Sprintf("Model omitted -> %s and effort low, last picked for a %s chat, are passed on unchecked.", own, a)
@@ -490,7 +515,7 @@ func TestListModelsSameListAsSpawn(t *testing.T) {
 		Default: model.ModelChoice{Model: "cl-only", Effort: "low"},
 	})
 	want := []string{
-		"claude: 2 models.",
+		"claude: 2 models." + claudeModelListHint,
 		"Model omitted -> cl-only, effort low.", // the chat's sonnet is not listed any more
 		effortRuleHigh,
 		"cl-only (Claude only): low, high; default low",
@@ -547,7 +572,7 @@ func TestListModelsFilter(t *testing.T) {
 		{"zzz", `claude: none of the 4 models match filter "zzz". The whole list follows.`, claudeRows},
 	} {
 		args := fmt.Sprintf(`{"filter":%q}`, tc.filter)
-		want := append(append([]string{tc.header}, head...), tc.rows...)
+		want := append(append([]string{tc.header + claudeModelListHint}, head...), tc.rows...)
 		if got := e.modelLines(e.token, args); !reflect.DeepEqual(got, want) {
 			t.Fatalf("filter %q: %q, want %q", tc.filter, got, want)
 		}
@@ -617,7 +642,7 @@ func TestListModelsNoClient(t *testing.T) {
 	for _, tok := range []string{e.token, plainTok} {
 		start := time.Now()
 		text, isErr := e.listModels(tok, `{}`)
-		if isErr || text == NoClientText || !strings.HasPrefix(text, "claude: 4 models.\n") {
+		if isErr || text == NoClientText || !strings.HasPrefix(text, "claude: 4 models."+claudeModelListHint+"\n") {
 			t.Fatalf("got %q isErr=%v", text, isErr)
 		}
 		if time.Since(start) > time.Second {
@@ -1150,7 +1175,7 @@ func TestListModelsNoneMatch(t *testing.T) {
 	}
 
 	// Within the cap the whole list follows, as before.
-	want = append([]string{`claude: none of the 4 models match filter "no such model". The whole list follows.`, "Model omitted -> sonnet, effort high.", effortRuleHigh}, claudeRows...)
+	want = append([]string{`claude: none of the 4 models match filter "no such model". The whole list follows.` + claudeModelListHint, "Model omitted -> sonnet, effort high.", effortRuleHigh}, claudeRows...)
 	if got := e.modelLines(e.token, `{"filter":"no such model"}`); !reflect.DeepEqual(got, want) {
 		t.Fatalf("within the cap: %q, want %q", got, want)
 	}

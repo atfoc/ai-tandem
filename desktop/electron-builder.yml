@@ -35,6 +35,9 @@ extraResources:
   # The server runs this worker directly with the packaged Electron's Node runtime.
   - from: build/preview-worker
     to: preview-worker
+  # electron-builder skips a node_modules folder at the root of every resource mapping.
+  - from: build/preview-worker/node_modules/playwright-core
+    to: preview-worker/node_modules/playwright-core
 mac:
   target: dir
   icon: ../assets/icon/AppIcon.icns

@@ -59,6 +59,23 @@ echo "powershell.exe $*" >>"$FAKE_LOG"
 exit "${FAKE_PS_STATUS:-0}"
 STUB
 chmod +x "$stubs"/*
+cat >"$stubs/git" <<'STUB'
+#!/bin/bash
+case "$3" in
+  rev-parse) [ -n "${FAKE_HEAD:-}" ] && echo "$FAKE_HEAD" ;;
+  describe) [ -n "${FAKE_HEAD:-}" ] && echo "${FAKE_DESCRIBE:-$FAKE_HEAD}" ;;
+  *) exit 1 ;;
+esac
+STUB
+cat >"$stubs/plutil" <<'STUB'
+#!/bin/bash
+[ "$1 $2 $3 $4 $5" = '-extract CFBundleVersion raw -o -' ] && cat "$6"
+STUB
+cat >"$stubs/stat" <<'STUB'
+#!/bin/bash
+[ -f "$5" ] && echo '2026-11-29 22:39:00 CET'
+STUB
+chmod +x "$stubs/git" "$stubs/plutil" "$stubs/stat"
 
 pass=0
 failed=0
@@ -85,12 +102,14 @@ fakeapp() {
   mkdir -p "$1/Contents/MacOS"
   echo "$2" >"$1/Contents/MacOS/AI Whiteboard"
   echo "server" >"$1/Contents/MacOS/ai-whiteboard"
+  echo "${3:-abcb07ba}" >"$1/Contents/Info.plist"
 }
 # run <uname -s> <uname -m> <arm64 sysctl answer>: sets out and status
 run() {
   out="$(
     PATH="$stubs:$PATH" HOME="$home" FAKE_LOG="$log" AIWB_LSREGISTER="$stubs/lsregister" AIWB_FILE="$stubs/file" \
       FAKE_UNAME_S="$1" FAKE_UNAME_M="$2" FAKE_ARM64="${3:-}" \
+      FAKE_HEAD="${FAKE_HEAD:-abcb07ba}" FAKE_DESCRIBE="${FAKE_DESCRIBE:-}" \
       bash "$root/scripts/install-app.sh" 2>&1
   )"
   status=$?
@@ -110,6 +129,25 @@ check "arm64: mdimport" contains "$(logtext)" "mdimport $home/Applications/AI Wh
 check "arm64: no notice without server.json" lacks "$out" "A server is running"
 # the whole output is today's
 check "arm64: output is one line" [ "$out" = "Installed $home/Applications/AI Whiteboard.app" ]
+
+# A stale build still installs, with both versions and the date of a newer staged build.
+newcase
+fakeapp "$root/bin/macos-arm64/AI Whiteboard.app" arm64 4a9d6c8
+fakeapp "$root/desktop/dist/mac-arm64/AI Whiteboard.app" arm64
+touch -t 202611212054 "$root/bin/macos-arm64/AI Whiteboard.app/Contents/Info.plist"
+touch -t 202611292239 "$root/desktop/dist/mac-arm64/AI Whiteboard.app/Contents/Info.plist"
+run Darwin arm64 1
+check "stale: installed" installed
+check "stale: warns with both versions" contains "$out" "stale build 4a9d6c8 from bin/macos-arm64/AI Whiteboard.app; checkout HEAD is abcb07ba"
+check "stale: reports the newer build's date" contains "$out" "desktop/dist/mac-arm64 dated 2026-11-29 22:39:00 CET did not reach bin/"
+touch -t 202611202054 "$root/desktop/dist/mac-arm64/AI Whiteboard.app/Contents/Info.plist"
+run Darwin arm64 1
+check "stale: ignores an older dist build" lacks "$out" "did not reach bin/"
+
+newcase
+fakeapp "$root/bin/AI Whiteboard.app" arm64 v1.2.0-2-gabcb07ba-dirty
+FAKE_DESCRIBE=v1.2.0-2-gabcb07ba run Darwin arm64 1
+check "current tagged dirty build: no warning" lacks "$out" "stale build"
 
 # 2. the running-server notice
 newcase

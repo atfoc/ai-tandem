@@ -301,6 +301,12 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 	if o.Preview {
 		instructions = append(instructions, preview.Instructions)
 	}
+	if s.AppRoot != "" {
+		instructions = append(instructions, "Tandem's sandbox blocks access to its own data folder automatically. User approval cannot grant access. A command that attempts access can fail. Git worker commits arrive in the source repository under tandem/<sid>/.")
+	}
+	if o.GitWorkspace.SourceRoot != "" {
+		instructions = append(instructions, agent.SourceDenied)
+	}
 	if len(instructions) > 0 {
 		params["developerInstructions"] = strings.Join(instructions, "\n\n")
 	}

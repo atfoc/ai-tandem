@@ -8,7 +8,7 @@ import (
 )
 
 // SourceDenied is the refusal of a Git worker's tool call that reaches into the source repository.
-const SourceDenied = "A Git worker works in its own clone and does not write to the source repository or touch its Git folder. Commit in your clone: the app imports your branches when you end."
+const SourceDenied = "Tandem protects the source repository's files from Git worker writes and keeps its Git metadata private. Use your worker clone for shell commands and commits. Tandem imports your branches under tandem/<sid>/ when your run ends."
 
 // readOnlyTools are tool names (lower case) that only read: a Git worker may name the source
 // repository's files with them, as a Codex worker may read them.

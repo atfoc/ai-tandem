@@ -98,7 +98,7 @@ func resumeSubagentTool(t *testing.T, paused bool) {
 	})
 	mu.Lock()
 	defer mu.Unlock()
-	if want := fmt.Sprintf("resumed subagent %s (running)", sid); seen["resume"] != want || seen["resume error"] != "false" {
+	if want := fmt.Sprintf("resumed subagent %s (running) on claude, model sonnet, effort high", sid); seen["resume"] != want || seen["resume error"] != "false" {
 		t.Fatalf("resume answered %q (error %s), want %q", seen["resume"], seen["resume error"], want)
 	}
 	if !strings.Contains(seen["carry-on"], "<carry-on>") {

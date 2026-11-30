@@ -39,6 +39,23 @@ has_arch() {
   return 1
 }
 
+warn_stale_build() {
+  local src="$1" arch="$2" head version described outdir newer date
+  head="$(git -C "$root" rev-parse --short HEAD 2>/dev/null)" || return 0
+  version="$(plutil -extract CFBundleVersion raw -o - "$src/Contents/Info.plist" 2>/dev/null)" || return 0
+  # build-app.sh stamps git describe, which can include a tag and a dirty suffix.
+  described="$(git -C "$root" describe --tags --always HEAD 2>/dev/null || true)"
+  case "$version" in "$head"|"$head-dirty"|"$described"|"$described-dirty") return 0 ;; esac
+
+  echo "Warning: installing stale build $version from ${src#"$root"/}; checkout HEAD is $head." >&2
+  outdir=mac
+  [ "$arch" = arm64 ] && outdir=mac-arm64
+  newer="$root/desktop/dist/$outdir/AI Whiteboard.app/Contents/Info.plist"
+  if [ "$newer" -nt "$src/Contents/Info.plist" ] && date="$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S %Z' "$newer")"; then
+    echo "A newer build in desktop/dist/$outdir dated $date did not reach bin/." >&2
+  fi
+}
+
 install_macos() {
   local arch filearch other
   # uname -m says x86_64 to a process running under Rosetta, even on an Apple Silicon Mac
@@ -72,6 +89,7 @@ install_macos() {
     fi
   fi
 
+  warn_stale_build "$src" "$arch"
   local dest="$HOME/Applications/AI Whiteboard.app"
   mkdir -p "$HOME/Applications"
   rm -rf "$dest"

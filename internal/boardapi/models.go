@@ -47,8 +47,22 @@ func (r *Relay) listSubagentModels(caller chats.Caller, args json.RawMessage) (t
 	}
 	w := ownWords(caller.Subagent)
 	a := r.agentLabel(kind)
+	var hint string
+	if p.Agent == "" {
+		var others []string
+		for _, other := range r.Chats.UsableAgents() {
+			if other != kind {
+				others = append(others, fmt.Sprintf("agent %q", other))
+			}
+		}
+		if len(others) > 0 {
+			hint = " To list models for another available agent, call list_subagent_models with " + strings.Join(others, " or ") + "."
+		}
+	}
 	if cat == nil {
-		return strings.Join(unknownListLines(a, kind == caller.Kind, dModel, dEffort, w), "\n"), false
+		lines := unknownListLines(a, kind == caller.Kind, dModel, dEffort, w)
+		lines[0] += hint
+		return strings.Join(lines, "\n"), false
 	}
 
 	matches := matchModels(cat.Models, p.Filter)
@@ -69,7 +83,7 @@ func (r *Relay) listSubagentModels(caller chats.Caller, args json.RawMessage) (t
 		header, body = idsOnlyAnswer(a, n, filter, matches)
 	}
 	lines := append([]string{
-		header,
+		header + hint,
 		defaultsLine(a, cat, dModel, dEffort),
 		effortRuleLine(caller.Effort, w),
 	}, body...)

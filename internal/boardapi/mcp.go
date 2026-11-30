@@ -625,14 +625,14 @@ func (r *Relay) callSpawnFamily(caller chats.Caller, name string, args json.RawM
 		if err != nil {
 			return spawnErrorText(err), true
 		}
-		note := ""
-		if sa.Network {
-			note = ". It has network access: its commands can reach any host (it can install packages and upload its results itself); the app's folder and the repository's Git metadata stay out of its reach"
-		}
+		receipt := fmt.Sprintf("spawned subagent %s (%s) on %s", sa.ID, sa.Status, chats.SubagentRunDetails(sa))
 		if sa.GitWorkspace.Path != "" {
-			return fmt.Sprintf("spawned subagent %s (%s) as a Git worker: when it ends, its branches are imported into the repository under tandem/%s/ and its result names them%s", sa.ID, sa.Status, sa.ID, note), false
+			receipt += fmt.Sprintf(" as a Git worker: when it ends, its branches are imported into the repository under tandem/%s/ and its result names them", sa.ID)
 		}
-		return fmt.Sprintf("spawned subagent %s (%s)%s", sa.ID, sa.Status, note), false
+		if sa.Network {
+			receipt += ". It has network access: its commands can reach any host (it can install packages and upload its results itself); the app's folder and the repository's Git metadata stay out of its reach"
+		}
+		return receipt, false
 	case "stop_subagent":
 		sid, err := parseSIDArgs(name, args)
 		if err != nil {
@@ -651,7 +651,7 @@ func (r *Relay) callSpawnFamily(caller chats.Caller, name string, args json.RawM
 		if err != nil {
 			return err.Error(), true
 		}
-		return fmt.Sprintf("resumed subagent %s (%s)", sa.ID, sa.Status), false
+		return fmt.Sprintf("resumed subagent %s (%s) on %s", sa.ID, sa.Status, chats.SubagentRunDetails(sa)), false
 	case "message_subagent":
 		var p struct {
 			SID     string `json:"sid"`

@@ -213,6 +213,11 @@ func TestGitWorkerThreadParams(t *testing.T) {
 	if params["cwd"] != binding.Path || !slices.Equal(params["runtimeWorkspaceRoots"].([]string), []string{binding.Path}) {
 		t.Fatalf("Git worker cwd and runtime roots must use the clone: %+v", params)
 	}
+	instructions, _ := params["developerInstructions"].(string)
+	if !strings.Contains(instructions, "User approval cannot grant access.") ||
+		!strings.Contains(instructions, agent.SourceDenied) {
+		t.Fatalf("missing protected-path guidance: %q", instructions)
+	}
 }
 
 func TestTurnErrorKeepsCodexAdditionalDetails(t *testing.T) {
@@ -306,7 +311,7 @@ func fakeServer() int {
 			if json.Unmarshal(m.Params, &opts) != nil ||
 				opts.Permissions != "tandem" || opts.ApprovalPolicy != "on-request" ||
 				opts.ApprovalsReviewer != "auto_review" ||
-				opts.DeveloperInstructions != "Use the board." ||
+				!strings.HasPrefix(opts.DeveloperInstructions, "Use the board.\n\nTandem's sandbox") ||
 				json.Unmarshal(opts.Config["mcp_servers.board"], &board) != nil ||
 				board.HTTPHeaders["Authorization"] != "Bearer test-token" || board.ToolApprovalMode != "approve" ||
 				string(opts.Config["features.multi_agent"]) != "false" ||

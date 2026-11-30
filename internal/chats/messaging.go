@@ -6,6 +6,7 @@
 package chats
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -26,6 +27,13 @@ const maxSubMessages = 20
 const orchestratorTag = "message-from-orchestrator"
 
 var steerSeq atomic.Int64
+
+const agentDefault = "agent default"
+
+// SubagentRunDetails names the launch options in receipts. Unset options are left to the agent.
+func SubagentRunDetails(sa model.Subagent) string {
+	return fmt.Sprintf("%s, model %s, effort %s", sa.Kind, cmp.Or(sa.Model, agentDefault), cmp.Or(sa.Effort, agentDefault))
+}
 
 // orchestratorMessageBlock is the message as the subagent reads it: in a block the app writes, which
 // says whose it is, with the text escaped so nothing in it can close or imitate the block.
@@ -104,10 +112,11 @@ func (m *Manager) MessageSubagentBy(chatID, by, sid, text string) (string, error
 	}
 	if s.meta.Status != model.SubRunning {
 		unlock()
-		if _, err := m.restartSub(chatID, by, sid, text); err != nil {
+		sa, err := m.restartSub(chatID, by, sid, text)
+		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("subagent %s was not running: started it again in its own session with your message; its next report comes to you when its run ends", sid), nil
+		return fmt.Sprintf("subagent %s was not running: started it again on %s in its own session with your message; its next report comes to you when its run ends", sid, SubagentRunDetails(sa)), nil
 	}
 	if !s.app {
 		unlock()
@@ -122,9 +131,10 @@ func (m *Manager) MessageSubagentBy(chatID, by, sid, text string) (string, error
 	if s.meta.Waiting && s.ag != nil && s.carry == nil {
 		s.msgs = append(s.msgs, text)
 		if d := m.deliverSub(c, s, &out); d != nil {
+			details := SubagentRunDetails(s.meta)
 			unlock()
 			m.handOff(c, d)
-			return fmt.Sprintf("subagent %s was waiting: your message started its next turn", sid), nil
+			return fmt.Sprintf("subagent %s was waiting: your message started its next turn on %s", sid, details), nil
 		}
 		s.msgs = s.msgs[:len(s.msgs)-1]
 	}

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-const AppDirDenied = "AI Whiteboard does not allow agents to touch its own folder. Use the board tools."
+const AppDirDenied = "Tandem protects its own data folder. A command that names it anywhere is refused in full without asking the user. Git worker commits arrive in the source repository under tandem/<sid>/."
 
 // TouchesAppDir reports whether a tool input (command, path, url…) refers to the app's folder.
 // root is the absolute data folder. It checks the raw JSON text for root, for "~/"+rel(home, root),

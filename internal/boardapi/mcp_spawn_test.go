@@ -281,8 +281,8 @@ func TestSpawnNoClientSucceeds(t *testing.T) {
 		t.Fatalf("board spawn %q isErr=%v status=%d", text, isErr, status)
 	}
 	sid := receiptSid(t, text)
-	if !strings.Contains(text, "running") {
-		t.Fatalf("receipt %q", text)
+	if want := fmt.Sprintf("spawned subagent %s (running) on claude, model sonnet, effort high", sid); text != want {
+		t.Fatalf("receipt %q, want %q", text, want)
 	}
 	if time.Since(start) > time.Second {
 		t.Fatal("spawn did not return immediately")
