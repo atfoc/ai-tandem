@@ -284,3 +284,15 @@ func TestSpawnFamilyHasResume(t *testing.T) {
 		t.Errorf("resume_subagent for a subagent: %q", sub.Description)
 	}
 }
+
+func TestAskToolShape(t *testing.T) {
+	if len(AskTools) != 1 || AskTools[0].Name != "ask_user" || !IsAskTool("ask_user") || IsAskTool("get_usage") {
+		t.Fatalf("ask tools %+v", AskTools)
+	}
+	if IsTool("ask_user") || IsUsageTool("ask_user") || IsSpawnFamily("ask_user") {
+		t.Error("ask_user is in another list too")
+	}
+	if AskTools[0].Summary == "" || AskTools[0].Schema["required"] == nil {
+		t.Errorf("ask_user %+v", AskTools[0])
+	}
+}

@@ -814,7 +814,7 @@ func (p *proc) boardMCPCall(tc toolCall) (string, json.RawMessage, bool) {
 	if json.Unmarshal(tc.RawInput, &in) != nil || in.ProviderIdentifier != "board" {
 		return "", nil, false
 	}
-	if !(boardtools.IsTool(in.ToolName) || boardtools.IsSpawnFamily(in.ToolName) || boardtools.IsUsageTool(in.ToolName)) {
+	if !(boardtools.IsTool(in.ToolName) || boardtools.IsSpawnFamily(in.ToolName) || boardtools.IsUsageTool(in.ToolName) || boardtools.IsAskTool(in.ToolName)) {
 		return "", nil, false
 	}
 	args := in.Args
@@ -951,6 +951,12 @@ func (p *proc) onRequest(id json.RawMessage, method string, params json.RawMessa
 		p.onCursorTask(params)
 		return
 	}
+	if method == "cursor/ask_question" {
+		// Cursor's own ask is not used (the model asks through ask_user); a request that does come
+		// is answered as skipped at once, as a turn can hang on an extension request with no reply.
+		p.conn.Reply(id, map[string]any{"outcome": map[string]any{"outcome": "skipped"}}, nil)
+		return
+	}
 	if method != "session/request_permission" {
 		p.conn.Reply(id, nil, map[string]any{"code": -32601, "message": "method not found"})
 		return
@@ -991,7 +997,7 @@ func (p *proc) onRequest(id json.RawMessage, method string, params json.RawMessa
 	}
 	if tool, _, ok := p.boardMCPCall(tc); ok {
 		// Spawn-family whenever MCP is attached; board tools only with board extras.
-		if ((boardtools.IsSpawnFamily(tool) || boardtools.IsUsageTool(tool)) && p.o.MCP != nil) || (boardtools.IsTool(tool) && p.o.BoardID != "") {
+		if ((boardtools.IsSpawnFamily(tool) || boardtools.IsUsageTool(tool) || boardtools.IsAskTool(tool)) && p.o.MCP != nil) || (boardtools.IsTool(tool) && p.o.BoardID != "") {
 			p.conn.Reply(id, selected(allow), nil)
 			return
 		}

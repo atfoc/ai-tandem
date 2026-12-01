@@ -248,7 +248,7 @@ func TestHumanSendCarryOnBoardChat(t *testing.T) {
 	e.finish(waitChild(t, e.cursor, 1), "drawn")
 	e.send(u.ID, "one", ctx)
 	e.m.naming.Wait()
-	check(t, e.cursor.last(t).sent()[0], sc.ID, prompts.Claude(), ctx, "", "one")
+	check(t, e.cursor.last(t).sent()[0], sc.ID, prompts.Claude()+"\n\n"+agent.AskInstructions, ctx, "", "one")
 }
 
 // A turn of the human's that carries results is settled as a turn the app started is: by its first

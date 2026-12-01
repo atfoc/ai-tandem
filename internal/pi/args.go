@@ -64,7 +64,7 @@ func (s *Spawner) sessionArgs(o agent.SpawnOptions, sessionDir, appendPromptFile
 	if o.Effort != "" {
 		args = append(args, "--thinking", o.Effort)
 	}
-	if appendPromptFile != "" && (o.Preview || (o.BoardID != "" && s.Prompt != "")) {
+	if appendPromptFile != "" {
 		args = append(args, "--append-system-prompt", appendPromptFile)
 	}
 	if isDeepSeekFlash(o.Model) {

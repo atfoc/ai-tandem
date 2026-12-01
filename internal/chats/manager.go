@@ -135,6 +135,7 @@ type Chat struct {
 	sentGen        int                                      // the gen of the process the last Send went to; 0 = none yet
 	subs           map[string]*sub                          // sid → subagent; loaded with tr (see trOf)
 	subByTool      map[string]string                        // Agent/Task tool call id → sid
+	askWaits       map[string]chan string                   // request id → the waiting ask_user call (see AskByTool)
 	pendingLinks   []pendingSpawnLink                       // unlinked app-spawned subs waiting for a matching spawn tool item
 	splitRun       *splitRun                                // the context split being taken now (see ContextSplit)
 	shown          subCounts                                // the subagent counts of the chat view clients were last sent (see emitCounts)
@@ -1772,8 +1773,9 @@ func (m *Manager) sendOnPrompt(c *Chat, text, context string, refs []model.Refer
 	context = m.promptContext(c, context)
 	if c.meta.Board != "" {
 		if c.meta.Agent == model.Cursor && !c.meta.McpInstructionsSent && !c.meta.InstructionsSent {
-			// Cursor has no system-prompt slot; inject the same whiteboard body Claude and pi get.
-			blocks = append(blocks, agent.ContentBlock{Text: prompts.Claude()})
+			// Cursor has no system-prompt slot; inject the same whiteboard body Claude and pi get,
+			// and the ask steering (Cursor asks through the board's ask_user).
+			blocks = append(blocks, agent.ContentBlock{Text: prompts.Claude() + "\n\n" + agent.AskInstructions})
 			c.meta.McpInstructionsSent = true
 		}
 		blocks = append(blocks, agent.ContentBlock{Text: context})

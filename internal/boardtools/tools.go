@@ -259,6 +259,49 @@ func IsUsageTool(name string) bool {
 	return false
 }
 
+// AskTools are the tools of the agents that have no native ask tool (pi and Cursor): the same
+// shape as Claude's AskUserQuestion. The call blocks until the person answers.
+var AskTools = []Tool{
+	{
+		Name: "ask_user",
+		Description: "Ask the person one to four questions and wait for the answers. Each question has a short header, the question, " +
+			"up to four suggested answers (label and description) and multiSelect (true when several may be picked). " +
+			"The person can also write an own answer. The call waits for them, however long that takes. " +
+			"The result has the answers, one \"Q: ...\" and \"A: ...\" pair per question; if the person skipped the questions or replied in the chat instead, " +
+			"it says so, and you go on with your best judgment or read their message. " +
+			"Ask only when the answer changes what you do next.",
+		Schema: obj(props{
+			"questions": map[string]any{
+				"type": "array", "minItems": 1, "maxItems": 4,
+				"description": "the questions, one to four",
+				"items": obj(props{
+					"header":   str("a very short label for the question"),
+					"question": str("the question to ask"),
+					"options": map[string]any{
+						"type": "array", "maxItems": 4, "description": "suggested answers (0 to 4)",
+						"items": obj(props{
+							"label":       str("the suggested answer"),
+							"description": str("what choosing it means"),
+						}, "label"),
+					},
+					"multiSelect": map[string]any{"type": "boolean", "description": "true when several options may be picked"},
+				}, "question"),
+			},
+		}, "questions"),
+		Summary: `{"questions": [{"header": "...", "question": "...", "options"?: [{"label": "...", "description"?: "..."}], "multiSelect"?: false}]}`,
+	},
+}
+
+// IsAskTool reports whether name is one of AskTools.
+func IsAskTool(name string) bool {
+	for _, t := range AskTools {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
 // An Agent is one agent the spawn family names: its kind, and the name the agent parameter's
 // description gives it ("Claude · Work" for a Claude account); "" shows no name, as for Claude
 // Code, Cursor, Codex and pi, which are named by their kinds alone.

@@ -1782,6 +1782,30 @@ func TestCursorTaskRequest(t *testing.T) {
 	t.Fatal("no answer recorded")
 }
 
+// A cursor/ask_question request is answered at once, as skipped, and never with an error.
+func TestCursorAskQuestionAnsweredAsSkipped(t *testing.T) {
+	t.Parallel()
+	s := baseScript()
+	s["session/prompt"] = []fakeStep{
+		step("request", map[string]any{"method": "cursor/ask_question", "params": map[string]any{"questions": []any{}}}),
+		endTurn,
+	}
+	e := newEnv(t, s)
+	a := e.spawn(t, agent.SpawnOptions{})
+	send(t, a, "go")
+	until(t, a, isKind(agent.EvTurnEnd))
+	for _, r := range readRecord(t, e.record) {
+		if string(r.ID) == `"srv-1"` {
+			if len(r.Error) != 0 {
+				t.Fatalf("cursor/ask_question answered with error %s", r.Error)
+			}
+			jsonEq(t, r.Result, `{"outcome":{"outcome":"skipped"}}`)
+			return
+		}
+	}
+	t.Fatal("no answer recorded")
+}
+
 func TestChildContextUsage(t *testing.T) {
 	needSQLite(t)
 	t.Parallel()

@@ -452,6 +452,22 @@ func TestSpawnBoardPromptEnvAndSessionDir(t *testing.T) {
 	f.stdinLines(t, a)
 }
 
+// A pi process with the board server asks through ask_user, and its system prompt says so.
+func TestSpawnMCPGetsAskInstructions(t *testing.T) {
+	f := newFake(t)
+	a := spawn(t, f.spawner(), agent.SpawnOptions{ChatID: "c1", SessionID: "app-1", Cwd: t.TempDir(),
+		Model: "test/test-model", MCP: &agent.BoardAccess{MCPURL: "http://localhost:6006/mcp", Token: "t"}})
+	waitKind(t, a, agent.EvCatalog)
+	inv := f.invocation(t)
+	promptFile := filepath.Join(f.root, "chats", "c1", "pi", "append-prompt.md")
+	if got := flagValue(inv.Args, "--append-system-prompt"); got != promptFile {
+		t.Fatalf("--append-system-prompt %q, want %q", got, promptFile)
+	}
+	if b, err := os.ReadFile(promptFile); err != nil || strings.TrimSpace(string(b)) != agent.AskInstructions {
+		t.Fatalf("append prompt %q, %v", b, err)
+	}
+}
+
 func TestSpawnBoardChatMCPConfig(t *testing.T) {
 	const boardToken = "board-secret-token"
 	reg := &fakeRegistry{}

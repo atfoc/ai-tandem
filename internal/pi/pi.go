@@ -212,6 +212,9 @@ func (s *Spawner) start(o agent.SpawnOptions, fork *forkStart) (*proc, error) {
 	if o.Preview {
 		prompt = strings.TrimSpace(prompt + "\n\n" + preview.Instructions)
 	}
+	if o.MCP != nil { // pi asks through the board server's ask_user
+		prompt = strings.TrimSpace(prompt + "\n\n" + agent.AskInstructions)
+	}
 	if prompt != "" {
 		appendPrompt = filepath.Join(sessionDir, "append-prompt.md")
 		if err := os.WriteFile(appendPrompt, []byte(prompt), 0o600); err != nil {

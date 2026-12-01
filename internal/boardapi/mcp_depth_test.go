@@ -252,10 +252,14 @@ func TestNestedChainPerKind(t *testing.T) {
 			if seen["middle spawn"] != "" {
 				t.Fatalf("the subagent's spawn was refused: %q", seen["middle spawn"])
 			}
-			if got := seen["middle tools"]; got != strings.Join(append(namesOf(boardtools.UsageTools), namesOf(boardtools.SpawnFamily)...), ",") {
+			want := namesOf(boardtools.UsageTools)
+			if hasAskTool(kind) {
+				want = append(want, namesOf(boardtools.AskTools)...)
+			}
+			if got := seen["middle tools"]; got != strings.Join(append(want, namesOf(boardtools.SpawnFamily)...), ",") {
 				t.Fatalf("the middle subagent was listed %q", got)
 			}
-			if got := seen["leaf tools"]; got != "get_usage" {
+			if got := seen["leaf tools"]; got != strings.Join(want, ",") {
 				t.Fatalf("the leaf was listed %q", got)
 			}
 			if got := seen["leaf spawn"]; got != "spawn_subagent is not available to a subagent at level 2: this chat's subagent depth is 2" {

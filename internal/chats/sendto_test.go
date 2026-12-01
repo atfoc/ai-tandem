@@ -718,7 +718,7 @@ func TestSendToFromTheStart(t *testing.T) {
 		t.Fatalf("spawn options %+v", o)
 	}
 	sent := a.sent()
-	if len(sent) != 1 || len(sent[0]) != 3 || sent[0][0].Text != prompts.Claude() || sent[0][2].Text != "start over" {
+	if len(sent) != 1 || len(sent[0]) != 3 || sent[0][0].Text != prompts.Claude()+"\n\n"+agent.AskInstructions || sent[0][2].Text != "start over" {
 		t.Fatalf("the process got %v", sent)
 	}
 	if bm := e.meta(bid); !bm.McpInstructionsSent || bm.Board != bd.ID || bm.SessionID != "" {

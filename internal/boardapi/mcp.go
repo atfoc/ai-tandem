@@ -18,6 +18,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/boards"
 	"ai-whiteboard/internal/boardtools"
 	"ai-whiteboard/internal/chats"
@@ -453,11 +454,18 @@ func (r *Relay) listedTools(token string) []map[string]any {
 		tools = append(tools, boardtools.Tools...)
 	}
 	tools = append(tools, boardtools.UsageTools...)
+	if hasAskTool(caller.Kind) {
+		tools = append(tools, boardtools.AskTools...)
+	}
 	if caller.MaySpawn() {
 		tools = append(tools, r.spawnListed(caller)...)
 	}
 	return mcpToolsOf(tools)
 }
+
+// hasAskTool reports whether an agent of this kind is listed the Tandem ask tool: pi and Cursor,
+// which have no native ask tool. Claude and Codex have their own, and never see it.
+func hasAskTool(k model.AgentKind) bool { return k == model.Pi || k == model.Cursor }
 
 // spawnListed is the spawn family as tools/list shows it to caller: its agent parameter names
 // only the agents this server can start, a Claude account with its name, and a subagent reads of
@@ -540,7 +548,7 @@ func (r *Relay) serveRPC(w http.ResponseWriter, req *http.Request, token string)
 			Arguments json.RawMessage `json:"arguments"`
 		}
 		json.Unmarshal(rq.Params, &p)
-		tr := r.dispatch(token, p.Name, p.Arguments)
+		tr := r.dispatchCtx(req.Context(), token, p.Name, p.Arguments)
 		r.logToolCall(token, p.Name, tr.IsErr)
 		res := map[string]any{"content": tr.content()}
 		if tr.IsErr {
@@ -565,6 +573,11 @@ func (r *Relay) serveRPC(w http.ResponseWriter, req *http.Request, token string)
 // dispatch authorizes and routes one tools/call. Spawn-family never goes through Relay.Call; its
 // results are text.
 func (r *Relay) dispatch(token, name string, args json.RawMessage) ToolResult {
+	return r.dispatchCtx(context.Background(), token, name, args)
+}
+
+// dispatchCtx is dispatch for a call made over a request ctx: a call that waits (ask_user) ends with it.
+func (r *Relay) dispatchCtx(ctx context.Context, token, name string, args json.RawMessage) ToolResult {
 	caller, ok := r.Chats.ResolveToken(token)
 	if !ok {
 		return errResult("unknown board token")
@@ -583,6 +596,21 @@ func (r *Relay) dispatch(token, name string, args json.RawMessage) ToolResult {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		return textResult(r.Usage(ctx, caller.Kind), false)
+	}
+	if boardtools.IsAskTool(name) {
+		if !hasAskTool(caller.Kind) {
+			return errResult("unknown tool " + name)
+		}
+		qs, err := parseAskArgs(args)
+		if err != nil {
+			return errResult(err.Error())
+		}
+		// No timeout: the call waits for the person, and ends with the request (ctx) or the ask.
+		text, err := r.Chats.AskByToolCtx(ctx, caller.Meta.ID, caller.SID, qs)
+		if err != nil {
+			return errResult(err.Error())
+		}
+		return textResult(text, false)
 	}
 	if boardtools.IsSpawnFamily(name) {
 		if !caller.MaySpawn() {
@@ -776,4 +804,34 @@ func (r *Relay) logToolCall(token, tool string, isErr bool) {
 	label, key := r.chatKey(token)
 	log.Printf("mcp tools/call chat=%s tool=%q outcome=%s", label, tool, outcome)
 	r.Contacts.recordCall(key, label, tool, outcome)
+}
+
+// parseAskArgs reads and checks the arguments of ask_user: one to four questions with at most
+// four options each.
+func parseAskArgs(args json.RawMessage) ([]agent.AskQuestion, error) {
+	var p struct {
+		Questions []agent.AskQuestion `json:"questions"`
+	}
+	if len(args) == 0 || string(args) == "null" || json.Unmarshal(args, &p) != nil {
+		return nil, errors.New("invalid ask_user arguments: questions is required")
+	}
+	if len(p.Questions) < 1 || len(p.Questions) > 4 {
+		return nil, errors.New("ask_user takes one to four questions")
+	}
+	for i := range p.Questions {
+		q := &p.Questions[i]
+		if strings.TrimSpace(q.Question) == "" {
+			return nil, errors.New("every question needs its question text")
+		}
+		if len(q.Options) > 4 {
+			return nil, errors.New("a question has at most four options")
+		}
+		q.ID, q.Secret = "", false // only the agent-native asks have these
+		for _, o := range q.Options {
+			if strings.TrimSpace(o.Label) == "" {
+				return nil, errors.New("every option needs a label")
+			}
+		}
+	}
+	return p.Questions, nil
 }

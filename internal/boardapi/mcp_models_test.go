@@ -113,7 +113,11 @@ func TestListModelsListed(t *testing.T) {
 	}
 	for _, kind := range kinds {
 		_, tok := e.createChat(kind)
-		if got := e.listNames(tok); !joinEq(got, []string{"get_usage", "spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"}) {
+		want := []string{"get_usage", "spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"}
+		if kind == model.Pi || kind == model.Cursor { // no native ask tool: the Tandem one
+			want = append([]string{"get_usage", "ask_user"}, want[1:]...)
+		}
+		if got := e.listNames(tok); !joinEq(got, want) {
 			t.Fatalf("plain %s chat: %v", kind, got)
 		}
 	}

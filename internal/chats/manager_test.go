@@ -1209,7 +1209,7 @@ func TestSendBlocks(t *testing.T) {
 	if ua.opts.MCP == nil || ua.opts.MCP.MCPURL != "http://localhost:6006/mcp" || ua.opts.MCP.Token != e.meta(ub.ID).Token || ua.opts.BoardID != bd.ID {
 		t.Fatalf("cursor board access MCP %+v BoardID %q", ua.opts.MCP, ua.opts.BoardID)
 	}
-	if got := texts(ua.sent()[0]); !reflect.DeepEqual(got, []string{prompts.Claude(), ctx, "one"}) {
+	if got := texts(ua.sent()[0]); !reflect.DeepEqual(got, []string{prompts.Claude() + "\n\n" + agent.AskInstructions, ctx, "one"}) {
 		t.Fatalf("cursor first send %q", got)
 	}
 	for _, s := range texts(ua.sent()[0]) {
