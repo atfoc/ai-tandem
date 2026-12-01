@@ -346,7 +346,7 @@ func (m *Manager) denySubPerms(c *Chat, s *sub) {
 	}
 	_, items := c.tr.Snapshot()
 	for _, it := range items {
-		if it.Kind == "perm" && it.Decided == "" && it.Subagent == s.meta.ID {
+		if (it.Kind == "perm" || it.Kind == "ask") && it.Decided == "" && it.Subagent == s.meta.ID {
 			_ = s.ag.Decide(it.RequestID, false)
 		}
 	}

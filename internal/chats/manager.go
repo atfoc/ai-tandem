@@ -1378,7 +1378,7 @@ func (m *Manager) pump(c *Chat, ag agent.Agent, gen int) {
 		}
 		before := view(c)
 		wasInTurn := inTurn(c)
-		if ev.Sub != "" && ev.Kind != agent.EvPermRequest {
+		if ev.Sub != "" && !isRequest(ev.Kind) {
 			d := m.routeSub(c, ev, &out)
 			out.emitCounts(c)
 			c.mu.Unlock()
@@ -1407,11 +1407,17 @@ func (m *Manager) pump(c *Chat, ag agent.Agent, gen int) {
 			m.chatRetryOK(c) // the attempt got a reply: the next temporary error counts from the first
 		}
 		switch {
-		case ev.Kind == agent.EvThinking, ev.Kind == agent.EvPermRequest, ev.Kind == agent.EvTurnEnd,
+		case ev.Kind == agent.EvThinking, isRequest(ev.Kind), ev.Kind == agent.EvTurnEnd,
 			ev.Kind == agent.EvExit, modelOutput(ev):
 			c.noTurn.Store(false) // the agent is in a turn after all, or ends one (see sendRefused)
 		}
-		if ev.Kind == agent.EvPermRequest && ev.Sub != "" {
+		if ev.Kind == agent.EvAskRequest && ev.Sub != "" {
+			skipSubAsk(c.ag, ev.PermID) // a subagent's ask never becomes a card
+			c.mu.Unlock()
+			m.send(out)
+			continue
+		}
+		if isRequest(ev.Kind) && ev.Sub != "" {
 			ev.Sub = c.subByTool[ev.Sub] // the perm item names the sid ("" if unknown)
 		}
 		// A clean turn end with background work left is no end of the chat's turn (background.go).

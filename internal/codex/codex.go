@@ -49,6 +49,7 @@ type proc struct {
 	mu           sync.Mutex
 	active       *activeTurn
 	perm         map[string]approval
+	asks         map[string]askRequest
 	pendingUsage *usageUpdate
 	planUsage    func(model.PlanUsage)
 
@@ -135,6 +136,7 @@ func (s *Spawner) start(o agent.SpawnOptions, src *agent.ForkSource) (*proc, err
 		events:    make(chan agent.Event, 128),
 		ready:     make(chan struct{}),
 		perm:      make(map[string]approval),
+		asks:      make(map[string]askRequest),
 		items:     make(map[string]*itemState),
 	}
 	c, err := startRPC(context.Background(), s.bin(), []string{"app-server"}, o.Cwd, nil, p.onNotification, p.onRequest)
@@ -246,7 +248,7 @@ func (s *sandboxReply) get() sandboxReply {
 func networkGranted(s sandboxReply) bool { return s.Type == "dangerFullAccess" || s.NetworkAccess }
 
 func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
-	config := map[string]any{"features.multi_agent": false}
+	config := map[string]any{"features.multi_agent": false, "features.default_mode_request_user_input": true}
 	params := map[string]any{
 		"config": config, "approvalPolicy": "on-request", "approvalsReviewer": "auto_review",
 	}
@@ -307,6 +309,7 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 	if o.GitWorkspace.SourceRoot != "" {
 		instructions = append(instructions, agent.SourceDenied)
 	}
+	instructions = append(instructions, agent.AskInstructions)
 	if len(instructions) > 0 {
 		params["developerInstructions"] = strings.Join(instructions, "\n\n")
 	}

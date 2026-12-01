@@ -31,7 +31,7 @@ var l5Table = []string{
 	"GET /api/chats/{id}/preview", "POST /api/chats/{id}/preview", "GET /api/chats/{id}/preview/frame",
 	"GET /api/chats/{id}/subagents/{sid}/items",
 	"PATCH /api/chats/{id}",
-	"POST /api/chats/{id}/messages", "POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/retry-now", "POST /api/chats/{id}/permission", "POST /api/chats/{id}/open",
+	"POST /api/chats/{id}/messages", "POST /api/chats/{id}/interrupt", "POST /api/chats/{id}/retry-now", "POST /api/chats/{id}/permission", "POST /api/chats/{id}/ask", "POST /api/chats/{id}/open",
 	"DELETE /api/chats/{id}/queue/{prompt}", "POST /api/chats/{id}/queue/resume",
 	"PUT /api/chats/{id}/label", "PUT /api/chats/{id}/draft",
 	"POST /api/chats/{id}/images", "GET /api/chats/{id}/images/{image}",
@@ -212,6 +212,7 @@ func TestLevel5TableRoutesServeAClient(t *testing.T) {
 	ask("DELETE /api/chats/{id}/queue/{prompt}", chat, "", nil, 404, "no such queued prompt")
 	ask("POST /api/chats/{id}/queue/resume", chat, "", nil, 200, done)
 	ask("POST /api/chats/{id}/permission", chat, "", `{"requestId":"p1","allow":true}`, 400, "no longer open")
+	ask("POST /api/chats/{id}/ask", chat, "", `{"requestId":"a1","skip":true}`, 400, "no longer open")
 	ask("POST /api/chats/{id}/interrupt", chat, "", nil, 200, done)
 	ask("POST /api/chats/{id}/retry-now", chat, "", nil, 409, "nothing is waiting")
 	ask("PUT /api/chats/{id}/label", chat, "", `{"branch":"main","item":0,"text":"first"}`, 200, `"labels":[{`)

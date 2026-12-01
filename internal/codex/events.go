@@ -143,6 +143,7 @@ func (p *proc) onNotification(method string, raw json.RawMessage) {
 		clear(p.perm)
 	case "serverRequest/resolved":
 		delete(p.perm, string(msg.RequestID))
+		delete(p.asks, string(msg.RequestID))
 	}
 	p.mu.Unlock()
 
@@ -370,6 +371,11 @@ type approval struct {
 	allow, deny any
 }
 
+type askRequest struct {
+	id          json.RawMessage
+	questionIDs []string
+}
+
 func (p *proc) onRequest(id json.RawMessage, method string, raw json.RawMessage) {
 	var req struct {
 		ThreadID, TurnID, ItemID, Command, Reason, Cwd, GrantRoot string
@@ -389,9 +395,36 @@ func (p *proc) onRequest(id json.RawMessage, method string, raw json.RawMessage)
 			Args    json.RawMessage `json:"tool_params"`
 			Persist json.RawMessage `json:"persist"`
 		} `json:"_meta"`
+		Questions []struct {
+			ID, Header, Question string
+			Options              []agent.AskOption
+			IsSecret             bool `json:"isSecret"`
+		} `json:"questions"`
 	}
 	if err := json.Unmarshal(raw, &req); err != nil {
 		_ = p.conn.reply(id, nil, &rpcError{Code: -32602, Message: "invalid approval request"})
+		return
+	}
+	if method == "item/tool/requestUserInput" {
+		qs := make([]agent.AskQuestion, 0, len(req.Questions))
+		ids := make([]string, 0, len(req.Questions))
+		for _, q := range req.Questions {
+			if q.ID == "" || q.Question == "" {
+				continue
+			}
+			qs = append(qs, agent.AskQuestion{ID: q.ID, Header: q.Header, Question: q.Question, Options: q.Options, Secret: q.IsSecret})
+			ids = append(ids, q.ID)
+		}
+		key := string(id)
+		p.mu.Lock()
+		if len(qs) == 0 || p.active == nil || req.ThreadID != p.threadID || (p.active.id != "" && req.TurnID != "" && req.TurnID != p.active.id) {
+			p.mu.Unlock()
+			_ = p.conn.reply(id, map[string]any{"answers": map[string]any{}}, nil)
+			return
+		}
+		p.asks[key] = askRequest{id: id, questionIDs: ids}
+		p.mu.Unlock()
+		p.emit(agent.Event{Kind: agent.EvAskRequest, PermID: key, ToolID: req.ItemID, Input: toolJSON(qs)})
 		return
 	}
 	a := approval{id: id, allow: map[string]string{"decision": "accept"}, deny: map[string]string{"decision": "decline"}}
@@ -525,4 +558,28 @@ func (p *proc) Decide(id string, allow bool) error {
 		result = a.allow
 	}
 	return p.conn.reply(a.id, result, nil)
+}
+
+func (p *proc) Answer(requestID string, answers []agent.AskAnswer, skip string) error {
+	p.mu.Lock()
+	a, ok := p.asks[requestID]
+	delete(p.asks, requestID)
+	p.mu.Unlock()
+	if !ok {
+		return errors.New("Codex ask request is no longer pending")
+	}
+	out := map[string]any{}
+	if skip == agent.SkipNone {
+		for i, id := range a.questionIDs {
+			values := []string{}
+			if i < len(answers) {
+				values = append(values, answers[i].Picked...)
+				if answers[i].Own != "" {
+					values = append(values, "user_note: "+answers[i].Own)
+				}
+			}
+			out[id] = map[string]any{"answers": values}
+		}
+	}
+	return p.conn.reply(a.id, map[string]any{"answers": out}, nil)
 }

@@ -33,6 +33,7 @@ var l5Bodies = map[string][2]string{
 	"POST /api/chats/{id}/messages":   {"", `{"text":"hello"}`},
 	"POST /api/chats/{id}/preview":    {"", `{"action":"list"}`},
 	"POST /api/chats/{id}/permission": {"", `{"requestId":"perm-1","allow":true}`},
+	"POST /api/chats/{id}/ask":        {"", `{"requestId":"a1","skip":true}`},
 	"PUT /api/chats/{id}/label":       {"", `{"branch":"main","item":0,"text":"label"}`},
 	"PUT /api/chats/{id}/draft":       {"?rev=0", `{"text":"typed"}`},
 	"POST /api/chats/{id}/images":     {"?name=dot.png", `not an image`},

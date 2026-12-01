@@ -158,6 +158,7 @@ const SECTION: Record<keyof typeof api, [args: unknown[], method: string, path: 
   moveChat: [["s_1~c_1", "s_1~g_1"], "PATCH", "/api/chats/c_1", { group: "g_1" }],
   interrupt: [["s_1~c_1", "main"], "POST", "/api/chats/c_1/interrupt?branch=main"],
   decide: [["s_1~c_1", "main", { requestId: "p1", allow: true }], "POST", "/api/chats/c_1/permission?branch=main", { requestId: "p1", allow: true }],
+  answerAsk: [["s_1~c_1", "main", { requestId: "a1", skip: false, answers: [{ picked: ["Red"], own: "" }] }], "POST", "/api/chats/c_1/ask?branch=main", { requestId: "a1", skip: false, answers: [{ picked: ["Red"], own: "" }] }],
   deleteChat: [["s_1~c_1"], "DELETE", "/api/chats/c_1"],
   tree: [["s_1~c_1"], "GET", "/api/chats/c_1/tree"],
   setLabel: [["s_1~c_1", "main", 2, "here"], "PUT", "/api/chats/c_1/label", { branch: "main", item: 2, text: "here" }],

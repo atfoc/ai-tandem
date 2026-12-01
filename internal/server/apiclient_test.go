@@ -700,6 +700,7 @@ func TestTableRoutesServeAnAPIClient(t *testing.T) {
 	rows.ask("GET /api/chats/{id}/preview", chat1, "", nil, 501, `"code":"preview_unsupported"`)
 	rows.ask("POST /api/chats/{id}/preview", chat1, "", obj{"action": "list"}, 501, `"code":"preview_unsupported"`)
 	rows.ask("GET /api/chats/{id}/preview/frame", chat1, "", nil, 501, `"code":"preview_unsupported"`)
+	rows.ask("POST /api/chats/{id}/ask", chat1, "", obj{"requestId": "nope", "skip": true}, 400, "no longer open")
 	rows.ask("DELETE /api/chats/{id}/queue/{prompt}", chat1, "", nil, 404, "no such queued prompt")
 	call("POST /api/chats/{id}/queue/resume", nil)
 	if got := call("GET /api/chats/{id}", nil); got["id"] != chat1 || got["locked"] != true {

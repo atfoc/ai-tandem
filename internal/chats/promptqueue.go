@@ -105,6 +105,7 @@ func (m *Manager) SubmitPrompt(id, branch, delivery string, msg Message) (string
 	if !validReferences(c.tr, msg.References) {
 		return "", ErrBadReference
 	}
+	m.skipAsks(c, &out) // writing in the composer answers a waiting ask as skipped
 	entries := pendingPrompts(c)
 	if len(entries) >= 20 {
 		return "", ErrPromptQueueFull

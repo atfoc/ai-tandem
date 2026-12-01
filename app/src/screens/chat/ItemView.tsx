@@ -60,6 +60,7 @@ export const ItemView = memo(function ItemView({ item, chat, branch, sub, index,
     }
     case "tool": return isSubagentTool(item) ? <parts.SubagentRow item={item} chat={chat} within={sub} /> : <parts.ToolCard item={item} chat={chat} live={live} />;
     case "perm": return <parts.PermCard item={item} chat={chat} branch={branch} closed={readOnly} />;
+    case "ask": return <parts.QuestionCard item={item} chat={chat} branch={branch} closed={readOnly} />;
     case "note": return <>
       {!!item.text && <Text {...tid("note", { tone: item.tone ?? "muted" })} size={phone ? TYPE.secondary : 12} tone={item.tone === "error" ? "danger" : "muted"} style={styles.note}>{item.text}</Text>}
       {item.previewImage && <PreviewScreenshot chat={chat.id} image={item.previewImage} />}

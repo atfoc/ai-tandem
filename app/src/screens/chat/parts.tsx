@@ -47,6 +47,7 @@ export type ChatParts = {
   Composer: ComponentType<{ chat: string }>;
   ToolCard: ComponentType<{ item: Item; chat: ChatView; live: boolean }>;
   PermCard: ComponentType<{ item: Item; chat: ChatView; branch: string; closed?: boolean }>;
+  QuestionCard: ComponentType<{ item: Item; chat: ChatView; branch: string; closed?: boolean }>;
   SubagentRow: ComponentType<{ item: Item; chat: ChatView; within?: Subagent }>;
   SubResultRow: ComponentType<{ item: Item; chat: ChatView }>;
   MessageExtras: ComponentType<{ chat: ChatView; index: number; item: Item; hovered: boolean }>;
@@ -129,7 +130,7 @@ const sendFirst = (chat: string, text: string): Promise<unknown> =>
   sendAt(chat, (branch, target) => api.send(chat, branch, text, "", [], target, []), { text, references: [] });
 
 let parts: ChatParts = {
-  Composer: ComposerStandIn, ToolCard: ToolCardStandIn, PermCard: PermCardStandIn, SubagentRow: SubagentRowStandIn, SubResultRow: Nothing,
+  Composer: ComposerStandIn, ToolCard: ToolCardStandIn, PermCard: PermCardStandIn, QuestionCard: Nothing, SubagentRow: SubagentRowStandIn, SubResultRow: Nothing,
   MessageExtras: Nothing, MessageImages: Nothing, HeaderCrumb: Nothing, HeaderTail: Nothing, Banner: Nothing, AboveComposer: Nothing,
   StepGroup: GroupStandIn, SubagentGroup: GroupStandIn, showQuote: () => {},
   useMessageHold: () => NO_HOLD, MessageFlash: Nothing, sendMessage: sendFirst,

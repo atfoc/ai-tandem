@@ -119,6 +119,45 @@ type Image struct {
 	Data []byte
 }
 
+// AskInstructions is steering text every agent gets: asking the person is available.
+const AskInstructions = "You can ask the person a question with your structured ask tool (suggested answers, single or multiple choice). Ask only when the answer changes what you do next, and offer suggested answers where you can. If an ask comes back unanswered, the person skipped it or replied in the chat instead: go on with your best judgment, or read their message."
+
+// AskQuestion is one question of an ask, the one model every adapter turns its agent's ask into.
+type AskQuestion struct {
+	ID          string      `json:"id,omitempty"` // the agent's own id for it (Codex); "" for Claude
+	Header      string      `json:"header,omitempty"`
+	Question    string      `json:"question"`
+	Options     []AskOption `json:"options,omitempty"`
+	MultiSelect bool        `json:"multiSelect,omitempty"`
+	Secret      bool        `json:"isSecret,omitempty"`
+}
+
+// AskOption is a suggested answer.
+type AskOption struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+}
+
+// AskAnswer is the person's answer to one question: the suggested labels picked and/or an own answer.
+type AskAnswer struct {
+	Picked []string `json:"picked,omitempty"`
+	Own    string   `json:"own,omitempty"`
+}
+
+// Skip reasons of Asker.Answer.
+const (
+	SkipNone    = ""                // answered
+	SkipSkipped = "skipped"         // the person pressed Skip
+	SkipReplied = "replied_in_chat" // the person wrote in the composer instead
+)
+
+// Asker is implemented by an agent that can ask the person questions (EvAskRequest). Answer
+// replies to the ask requestID: answers has one entry per question, in order; skip is one of the
+// Skip constants, and with a skip answers is empty.
+type Asker interface {
+	Answer(requestID string, answers []AskAnswer, skip string) error
+}
+
 type Agent interface {
 	Events() <-chan Event             // closed after EvExit
 	Send(blocks []ContentBlock) error // one user turn; waits for the handshake if needed
@@ -158,6 +197,7 @@ const (
 	EvToolResult                      // ToolID, Result, IsError
 	EvToolDenied                      // ToolID
 	EvPermRequest                     // PermID, ToolName, ToolID, Input
+	EvAskRequest                      // PermID, ToolID, Input = the questions (see AskQuestion); Sub as for EvPermRequest
 	EvUsage                           // CtxIn/CtxOut/CtxWindow (any may be 0 = unchanged), or CtxError
 	EvTurnEnd                         // Aborted, Error, Point, and the cost fields below
 	EvExit                            // ExitErr

@@ -105,9 +105,12 @@ func Load(path string) (*Transcript, error) {
 			if it.ToolID != "" {
 				t.tools[it.ToolID] = i
 			}
-		case "perm":
+		case "perm", "ask":
 			if it.Decided == "" {
 				it.Decided = "deny"
+				if it.Kind == "ask" {
+					it.Decided = "closed"
+				}
 				t.items[i] = it
 				t.dirty[i] = true
 			}
@@ -317,7 +320,7 @@ func (t *Transcript) Apply(ev agent.Event) []Update {
 		t.dirty[i] = true
 		return []Update{t.set(i, it)}
 
-	case agent.EvPermRequest:
+	case agent.EvPermRequest, agent.EvAskRequest:
 		if t.status != model.StatusApproval {
 			t.permPrev = t.status
 		}
@@ -327,7 +330,11 @@ func (t *Transcript) Apply(ev agent.Event) []Update {
 		if i, ok := t.perms[k]; ok {
 			ups = append(ups, t.deny(i)) // only the new request can be answered under this asker and id
 		}
-		u := t.push(model.Item{Kind: "perm", RequestID: ev.PermID, ToolName: ev.ToolName, ToolID: ev.ToolID,
+		kind := "perm"
+		if ev.Kind == agent.EvAskRequest {
+			kind = "ask"
+		}
+		u := t.push(model.Item{Kind: kind, RequestID: ev.PermID, ToolName: ev.ToolName, ToolID: ev.ToolID,
 			Input: ev.Input, Subagent: ev.Sub})
 		t.perms[k] = u.Index
 		return append(ups, u)
@@ -385,6 +392,9 @@ func (t *Transcript) Decided(asker, requestID string, allow bool) []Update {
 	if allow {
 		it.Decided = "allow"
 	}
+	if it.Kind == "ask" {
+		it.Decided = "closed"
+	}
 	t.dirty[i] = true
 	ups := []Update{t.set(i, it)}
 	t.leaveApproval()
@@ -429,10 +439,52 @@ func (t *Transcript) denyPerms(match func(permKey) bool) []Update {
 	return ups
 }
 
-// deny marks the permission item at i denied.
+// Answered records the person's answer to asker's open ask requestID on its card. decided is
+// "answered", "skipped" or "replied". An ask that is not open changes nothing.
+func (t *Transcript) Answered(asker, requestID, decided string, answers []model.Answer) []Update {
+	k := permKey{asker, requestID}
+	i, ok := t.perms[k]
+	if !ok || t.items[i].Kind != "ask" {
+		return nil
+	}
+	delete(t.perms, k)
+	it := t.items[i]
+	it.Decided, it.Answers = decided, answers
+	t.dirty[i] = true
+	ups := []Update{t.set(i, it)}
+	t.leaveApproval()
+	return ups
+}
+
+// AskOpen reports whether asker's ask requestID is open.
+func (t *Transcript) AskOpen(asker, requestID string) bool {
+	i, ok := t.perms[permKey{asker, requestID}]
+	return ok && t.items[i].Kind == "ask"
+}
+
+// OpenAsks lists the open asks of the chat's own agent (asker ""), in thread order.
+func (t *Transcript) OpenAsks() []model.Item {
+	var idx []int
+	for k, i := range t.perms {
+		if k.asker == "" && t.items[i].Kind == "ask" {
+			idx = append(idx, i)
+		}
+	}
+	sort.Ints(idx)
+	out := make([]model.Item, 0, len(idx))
+	for _, i := range idx {
+		out = append(out, t.items[i])
+	}
+	return out
+}
+
+// deny marks the permission item at i denied; an ask is closed.
 func (t *Transcript) deny(i int) Update {
 	it := t.items[i]
 	it.Decided = "deny"
+	if it.Kind == "ask" {
+		it.Decided = "closed"
+	}
 	t.dirty[i] = true
 	return t.set(i, it)
 }
@@ -473,6 +525,8 @@ func (t *Transcript) CloseAll() []Update {
 			it.Result, it.IsError = new(string), true
 		case it.Kind == "perm" && it.Decided == "":
 			it.Decided = "deny"
+		case it.Kind == "ask" && it.Decided == "":
+			it.Decided = "closed"
 		default:
 			continue
 		}
@@ -547,7 +601,7 @@ func settled(it model.Item) bool {
 		return it.Done
 	case "tool":
 		return it.Result != nil || it.Denied
-	case "perm":
+	case "perm", "ask":
 		return it.Decided != ""
 	}
 	return true

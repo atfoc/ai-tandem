@@ -1093,6 +1093,29 @@ func (s *Server) routes() *routeMux {
 		}
 		ok(w)
 	})
+	mux.HandleFunc("POST /api/chats/{id}/ask", func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			RequestID string `json:"requestId"`
+			Subagent  string `json:"subagent"`
+			Skip      bool   `json:"skip"`
+			Answers   []struct {
+				Picked []string `json:"picked"`
+				Own    string   `json:"own"`
+			} `json:"answers"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		reply := chats.AskReply{Skip: body.Skip}
+		for _, a := range body.Answers {
+			reply.Answers = append(reply.Answers, agent.AskAnswer{Picked: a.Picked, Own: strings.TrimSpace(a.Own)})
+		}
+		if err := a.Chats.AnswerAsk(r.PathValue("id"), branchOf(r), body.Subagent, body.RequestID, reply); err != nil {
+			fail(w, err, http.StatusBadRequest)
+			return
+		}
+		ok(w)
+	})
 	mux.HandleFunc("DELETE /api/chats/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if noRecord(w, r) {
 			return

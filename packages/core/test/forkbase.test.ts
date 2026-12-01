@@ -159,6 +159,7 @@ test("every session call names its branch in the query; a send with a target nam
     ["saveDraft", () => api.saveDraft("c_1", B, draft, 3), "PUT", `/api/chats/c_1/draft?branch=${B}&rev=3`],
     ["interrupt", () => api.interrupt("c_1", B), "POST", `/api/chats/c_1/interrupt?branch=${B}`],
     ["decide", () => api.decide("c_1", B, { requestId: "r1", allow: true }), "POST", `/api/chats/c_1/permission?branch=${B}`],
+    ["answerAsk", () => api.answerAsk("c_1", B, { requestId: "r1", skip: true, answers: [] }), "POST", `/api/chats/c_1/ask?branch=${B}`],
     ["contextSplit", () => api.contextSplit("c_1", B), "GET", `/api/chats/c_1/context?branch=${B}`],
     ["contextSplit fresh", () => api.contextSplit("c_1", B, true), "GET", `/api/chats/c_1/context?branch=${B}&fresh=1`],
     ["send with a target", () => api.send("c_1", B, "hi", "", [], { branch: B, at: 2, new: true }), "POST", "/api/chats/c_1/messages"],

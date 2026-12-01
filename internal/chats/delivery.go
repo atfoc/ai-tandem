@@ -234,7 +234,7 @@ func modelOutput(ev agent.Event) bool {
 	switch ev.Kind {
 	case agent.EvTextStart, agent.EvTextDelta, agent.EvText, agent.EvToolStart, agent.EvToolInput:
 		return true
-	case agent.EvPermRequest:
+	case agent.EvPermRequest, agent.EvAskRequest:
 		return ev.Sub == ""
 	}
 	return false

@@ -299,7 +299,7 @@ export type Reference = {
 
 /** One entry of a chat's thread. */
 export type Item = {
-  kind: "user" | "text" | "tool" | "perm" | "note" | "subresult" | "end";
+  kind: "user" | "text" | "tool" | "perm" | "ask" | "note" | "subresult" | "end";
   text?: string;
   context?: string;
   references?: Reference[]; // user
@@ -315,9 +315,10 @@ export type Item = {
   denied?: boolean;
   requestId?: string;
   toolName?: string;
-  decided?: "" | "allow" | "deny";
+  decided?: "" | "allow" | "deny" | "answered" | "skipped" | "replied" | "closed"; // perm: allow, deny; ask: answered, skipped, replied, closed
+  answers?: { picked?: string[]; own?: string; hidden?: boolean }[]; // ask: one per question once answered
   tone?: "muted" | "error";
-  subagent?: string; // tool: the sid it started; perm: the sid that asked; subresult: the sid whose result was carried
+  subagent?: string; // tool: the sid it started; perm, ask: the sid that asked; subresult: the sid whose result was carried
   point?: string; // end: the agent's id for the point after the turn; "" when it has none
 };
 

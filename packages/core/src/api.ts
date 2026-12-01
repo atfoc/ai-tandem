@@ -7,6 +7,7 @@ import { LOCAL_SERVER, type Writer } from "./types.ts";
 import type { AgentKind, Board, BranchState, Catalog, ChatImage, ChatView, ContextSplit, Defaults, Draft, Group, Item, PlanUsage, PlanUsageResult, PromptDelivery, Reference,
   Subagent, Target, TreeLabel, TreeView } from "./types.ts";
 import type { AliasList } from "./aliasesapi.ts";
+import type { AskBody } from "./logic/asks.ts";
 import type { PermAnswer } from "./logic/perms.ts";
 import type { LibraryTree } from "./logic/library.ts";
 import { isBytesFile, type UploadFile } from "./logic/chatimage.ts";
@@ -226,6 +227,8 @@ export const api = {
   moveChat: (id: string, group: string) => (sameServer(id, group) ? thing("chats", id, "PATCH", "", { group: ownId(group) }) : notAcross()),
   interrupt: (id: string, branch: string) => thing("chats", id, "POST", `/interrupt${onBranch(branch)}`),
   decide: (id: string, branch: string, answer: PermAnswer) => thing("chats", id, "POST", `/permission${onBranch(branch)}`, answer),
+  /** The answer to a question card (or Skip). */
+  answerAsk: (id: string, branch: string, body: AskBody) => thing("chats", id, "POST", `/ask${onBranch(branch)}`, body),
   deleteChat: (id: string) => thing("chats", id, "DELETE"),
   tree: (id: string) => thing<TreeView>("chats", id, "GET", "/tree"),
   /** Blank text removes the label. Answers all the chat's labels. */

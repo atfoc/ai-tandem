@@ -608,10 +608,17 @@ func ViewOf(m ChatMeta, status Status, tool, errText string, folderMissing bool)
 	}
 }
 
+// Answer is the person's answer to one question of an ask card.
+type Answer struct {
+	Picked []string `json:"picked,omitempty"`
+	Own    string   `json:"own,omitempty"`
+	Hidden bool     `json:"hidden,omitempty"` // a secret answer: not kept
+}
+
 // Item is one entry of a chat's thread (the prototype's chat.ts Item, moved to the server).
 type Item struct {
 	// "end" is the end mark of a turn, in a chat's own thread only, never in a subagent's.
-	Kind string `json:"kind"` // "user" | "text" | "tool" | "perm" | "note" | "subresult" | "end"
+	Kind string `json:"kind"` // "user" | "text" | "tool" | "perm" | "ask" | "note" | "subresult" | "end"
 	// user
 	Text     string `json:"text,omitempty"`     // user, text, note
 	Context  string `json:"context,omitempty"`  // user: the <ui-context> sent with it (not shown)
@@ -635,6 +642,9 @@ type Item struct {
 	RequestID string `json:"requestId,omitempty"`
 	ToolName  string `json:"toolName,omitempty"`
 	Decided   string `json:"decided,omitempty"` // "", "allow", "deny"
+	// ask: RequestID, Input (the questions: agent.AskQuestion[]), Subagent as for perm; Decided is
+	// "" (pending), "answered", "skipped", "replied" (the person wrote in the composer) or "closed"
+	Answers []Answer `json:"answers,omitempty"` // ask: one per question once answered; secret ones are left empty
 	// note
 	Tone string `json:"tone,omitempty"` // "muted" | "error"
 	// end

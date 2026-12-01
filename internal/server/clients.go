@@ -87,6 +87,7 @@ var ClientRoutes = []string{
 	"POST /api/chats/{id}/interrupt",
 	"POST /api/chats/{id}/retry-now",
 	"POST /api/chats/{id}/permission",
+	"POST /api/chats/{id}/ask",
 	"PUT /api/chats/{id}/label",
 	"PUT /api/chats/{id}/draft",
 	"POST /api/chats/{id}/images",

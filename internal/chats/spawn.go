@@ -709,7 +709,7 @@ func (m *Manager) handleSubEv(c *Chat, sid string, ev agent.Event) {
 	// Nested native Task/Agent rows emit EvSub (and other events) with Sub = that tool id.
 	// They must not patch or complete this app-spawned process; route them like pump does.
 	// EvPermRequest still lands on the parent transcript with the app-spawned sid.
-	if ev.Sub != "" && ev.Kind != agent.EvPermRequest {
+	if ev.Sub != "" && !isRequest(ev.Kind) {
 		aft.add(m.routeSub(c, ev, &out))
 		return
 	}
@@ -737,6 +737,8 @@ func (m *Manager) handleSubEv(c *Chat, sid string, ev agent.Event) {
 	switch ev.Kind {
 	case agent.EvSub:
 		return // adapters never emit EvSub for the app-spawned process itself
+	case agent.EvAskRequest:
+		skipSubAsk(s.ag, ev.PermID) // a subagent's ask never becomes a card
 	case agent.EvPermRequest:
 		if s.meta.Status != model.SubRunning {
 			return

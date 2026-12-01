@@ -126,14 +126,14 @@ func TestArgsChatWithSubagentsOff(t *testing.T) {
 	if v, _ := flag(args, "--disallowedTools"); !strings.Contains(v, ",Task,Agent") {
 		t.Errorf("--disallowedTools of a chat with subagents off: %q", v)
 	}
-	if v, _ := flag(args, "--append-system-prompt"); v != noSpawnSteering+appDirSteering+"\n\nWHITEBOARD PROMPT" {
+	if v, _ := flag(args, "--append-system-prompt"); v != noSpawnSteering+appDirSteering+askSteering+"\n\nWHITEBOARD PROMPT" {
 		t.Errorf("--append-system-prompt of a board chat with subagents off: %q", v)
 	}
 	args = testSpawner.Args(agent.SpawnOptions{SessionID: "s7", Cwd: "/tmp", MCP: mcp, NoSpawn: true})
 	if v, _ := flag(args, "--allowedTools"); v != "mcp__board__get_usage" {
 		t.Errorf("a plain chat with subagents off has --allowedTools %q, want get_usage alone", v)
 	}
-	if v, _ := flag(args, "--append-system-prompt"); v != noSpawnSteering+appDirSteering {
+	if v, _ := flag(args, "--append-system-prompt"); v != noSpawnSteering+appDirSteering+askSteering {
 		t.Errorf("--append-system-prompt of a plain chat with subagents off: %q", v)
 	}
 	if strings.Contains(noSpawnSteering, "spawn_subagent") || !strings.Contains(noSpawnSteering, "Do not use native Task or Agent.") {
@@ -150,7 +150,7 @@ func TestArgsSubProcessThatMaySpawn(t *testing.T) {
 	if v, _ := flag(args, "--disallowedTools"); !strings.Contains(v, ",Task,Agent") { // nesting is spawn_subagent's alone
 		t.Errorf("--disallowedTools of a subagent that may spawn: %q", v)
 	}
-	if v, _ := flag(args, "--append-system-prompt"); v != subSpawnSteering+subMessagedNote+appDirSteering {
+	if v, _ := flag(args, "--append-system-prompt"); v != subSpawnSteering+subMessagedNote+appDirSteering+askSteering {
 		t.Errorf("--append-system-prompt of a subagent that may spawn: %q", v)
 	}
 	for _, want := range []string{
@@ -356,16 +356,16 @@ func TestArgsWholeArgv(t *testing.T) {
 		want []string
 	}{
 		{"a plain chat", agent.SpawnOptions{SessionID: "s1", Cwd: "/tmp", Model: "sonnet", Effort: "high", MCP: mcp},
-			pinned([]string{"--session-id", "s1"}, []string{"--model", "sonnet", "--effort", "high"}, boardtools.SpawnFamily, cfg, spawnSteering+appDirSteering)},
+			pinned([]string{"--session-id", "s1"}, []string{"--model", "sonnet", "--effort", "high"}, boardtools.SpawnFamily, cfg, spawnSteering+appDirSteering+askSteering)},
 		{"a plain chat without MCP", agent.SpawnOptions{SessionID: "s1", Cwd: "/tmp"},
-			pinned([]string{"--session-id", "s1"}, nil, nil, "", spawnSteering+appDirSteering)},
+			pinned([]string{"--session-id", "s1"}, nil, nil, "", spawnSteering+appDirSteering+askSteering)},
 		{"a board chat, resumed", agent.SpawnOptions{SessionID: "s2", Resume: true, Cwd: "/tmp", Model: "opus", MCP: mcp, BoardID: "b"},
 			pinned([]string{"--resume", "s2"}, []string{"--model", "opus"},
-				append(append([]boardtools.Tool{}, boardtools.Tools...), boardtools.SpawnFamily...), cfg, spawnSteering+appDirSteering+"\n\nWHITEBOARD PROMPT")},
+				append(append([]boardtools.Tool{}, boardtools.Tools...), boardtools.SpawnFamily...), cfg, spawnSteering+appDirSteering+askSteering+"\n\nWHITEBOARD PROMPT")},
 		{"a subagent of a board chat", agent.SpawnOptions{SessionID: "s4", Cwd: "/tmp", Model: "sonnet", MCP: mcp, BoardID: "b", Subagent: true, NoSpawn: true},
-			pinned([]string{"--session-id", "s4"}, []string{"--model", "sonnet"}, boardtools.Tools, cfg, spawnSteering+subMessagedNote+appDirSteering+"\n\nWHITEBOARD PROMPT")},
+			pinned([]string{"--session-id", "s4"}, []string{"--model", "sonnet"}, boardtools.Tools, cfg, spawnSteering+subMessagedNote+appDirSteering+askSteering+"\n\nWHITEBOARD PROMPT")},
 		{"a subagent of a plain chat", agent.SpawnOptions{SessionID: "s5", Cwd: "/tmp", Model: "sonnet", MCP: mcp, Subagent: true, NoSpawn: true},
-			pinned([]string{"--session-id", "s5"}, []string{"--model", "sonnet"}, nil, cfg, spawnSteering+subMessagedNote+appDirSteering)},
+			pinned([]string{"--session-id", "s5"}, []string{"--model", "sonnet"}, nil, cfg, spawnSteering+subMessagedNote+appDirSteering+askSteering)},
 	}
 	for _, c := range cases {
 		if got := testSpawner.Args(c.o); !slices.Equal(got, c.want) {

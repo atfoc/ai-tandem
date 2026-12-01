@@ -217,6 +217,7 @@ func (s *Spawner) Args(o agent.SpawnOptions) []string {
 	if o.GitWorkspace.SourceRoot != "" {
 		prompt += "\n\n" + agent.SourceDenied
 	}
+	prompt += "\n\n" + agent.AskInstructions
 	if o.Preview {
 		prompt += "\n\n" + preview.Instructions
 	}
@@ -626,8 +627,91 @@ func (p *proc) handleControl(m map[string]any) {
 	}
 	p.perms.Store(id, req)
 	toolID, _ := req["tool_use_id"].(string)
+	if toolName == "AskUserQuestion" || req["requires_user_interaction"] == true {
+		if qs, ok := askQuestions(req["input"]); ok {
+			p.events <- agent.Event{Kind: agent.EvAskRequest, PermID: id, ToolName: toolName, ToolID: toolID, Input: qs,
+				Sub: p.taskTool[str(req["agent_id"])]}
+			return
+		}
+	}
 	p.events <- agent.Event{Kind: agent.EvPermRequest, PermID: id, ToolName: toolName, ToolID: toolID, Input: input,
 		Sub: p.taskTool[str(req["agent_id"])]} // "" for the parent's own requests (no agent_id)
+}
+
+// askQuestions turns the input of Claude's AskUserQuestion into the app's questions (agent.AskQuestion
+// list as JSON). Previews are dropped. ok is false when the input holds no question.
+func askQuestions(input any) (json.RawMessage, bool) {
+	in, _ := input.(map[string]any)
+	raw, _ := in["questions"].([]any)
+	var qs []agent.AskQuestion
+	for _, r := range raw {
+		m, _ := r.(map[string]any)
+		q := agent.AskQuestion{Header: str(m["header"]), Question: str(m["question"])}
+		q.MultiSelect, _ = m["multiSelect"].(bool)
+		opts, _ := m["options"].([]any)
+		for _, o := range opts {
+			om, _ := o.(map[string]any)
+			if l := str(om["label"]); l != "" {
+				q.Options = append(q.Options, agent.AskOption{Label: l, Description: str(om["description"])})
+			}
+		}
+		if q.Question != "" {
+			qs = append(qs, q)
+		}
+	}
+	if len(qs) == 0 {
+		return nil, false
+	}
+	b, err := json.Marshal(qs)
+	return b, err == nil
+}
+
+// Answer replies to an AskUserQuestion request: allow, with the questions as they came and the
+// answers added, keyed by question text. A skip is an allow with no answers, never a deny (Claude
+// marks a denied call as an error).
+func (p *proc) Answer(requestID string, answers []agent.AskAnswer, skip string) error {
+	v, ok := p.perms.LoadAndDelete(requestID)
+	if !ok {
+		return errors.New("no such request")
+	}
+	req := v.(map[string]any)
+	in, _ := req["input"].(map[string]any)
+	updated := map[string]any{}
+	for k, val := range in {
+		updated[k] = val
+	}
+	out := map[string]any{}
+	raw, _ := in["questions"].([]any)
+	if skip == "" {
+		for i, r := range raw {
+			if i >= len(answers) {
+				break
+			}
+			m, _ := r.(map[string]any)
+			a := answers[i]
+			texts := append([]string(nil), a.Picked...)
+			if a.Own != "" {
+				texts = append(texts, a.Own)
+			}
+			if len(texts) == 0 {
+				continue
+			}
+			if multi, _ := m["multiSelect"].(bool); multi {
+				out[str(m["question"])] = texts
+			} else {
+				out[str(m["question"])] = texts[len(texts)-1]
+			}
+		}
+	} else {
+		ann := map[string]any{}
+		for _, r := range raw {
+			m, _ := r.(map[string]any)
+			ann[str(m["question"])] = map[string]any{"unanswered": skip}
+		}
+		updated["annotations"] = ann
+	}
+	updated["answers"] = out
+	return p.write(permit(requestID, updated))
 }
 
 func deny(id, message string) map[string]any {

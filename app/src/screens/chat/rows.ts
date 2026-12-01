@@ -48,7 +48,7 @@ export type RowsIn = {
 /** The fewest items in a row that fold, by kind. */
 const FOLD_MIN: Record<FoldKind, number> = { steps: 2, subagents: 1 };
 
-const KINDS = new Set<string>(["user", "text", "tool", "perm", "note", "subresult"]);
+const KINDS = new Set<string>(["user", "text", "tool", "perm", "ask", "note", "subresult"]);
 
 /** Whether an item is drawn at all: the mark that ends a turn is never, an item the client does not know is skipped (B-TH-06), and a
  *  note with no text draws nothing (B-TH-05). Such an item has no row, and the places of the others stay what they are. */

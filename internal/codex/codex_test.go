@@ -175,6 +175,9 @@ func TestThreadParamsDefineSelectAndDefaultTheProfile(t *testing.T) {
 	if params["permissions"] != permissionProfile || config["default_permissions"] != permissionProfile {
 		t.Fatalf("selected %v, default %v, want %q for both", params["permissions"], config["default_permissions"], permissionProfile)
 	}
+	if config["features.default_mode_request_user_input"] != true {
+		t.Fatalf("default mode user input feature = %v, want true", config["features.default_mode_request_user_input"])
+	}
 	profile := config["permissions"].(map[string]any)[permissionProfile].(map[string]any)
 	if profile["extends"] != ":workspace" || profile["filesystem"].(map[string]string)["/data/store"] != "deny" {
 		t.Fatalf("profile = %v, want the workspace denying the app root", profile)
@@ -314,7 +317,7 @@ func fakeServer() int {
 				!strings.HasPrefix(opts.DeveloperInstructions, "Use the board.\n\nTandem's sandbox") ||
 				json.Unmarshal(opts.Config["mcp_servers.board"], &board) != nil ||
 				board.HTTPHeaders["Authorization"] != "Bearer test-token" || board.ToolApprovalMode != "approve" ||
-				string(opts.Config["features.multi_agent"]) != "false" ||
+				string(opts.Config["features.multi_agent"]) != "false" || string(opts.Config["features.default_mode_request_user_input"]) != "true" ||
 				string(opts.Config["default_permissions"]) != `"tandem"` {
 				return 2
 			}

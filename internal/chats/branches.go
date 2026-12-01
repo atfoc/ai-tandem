@@ -565,7 +565,7 @@ func (m *Manager) stopLocked(c *Chat, out *outbox) (toClose []agent.Agent) {
 	var ups []transcript.Update
 	_, items := tr.Snapshot()
 	for _, it := range items {
-		if it.Kind == "perm" && it.Decided == "" {
+		if (it.Kind == "perm" || it.Kind == "ask") && it.Decided == "" {
 			if it.Subagent != "" {
 				if s, ok := c.subs[it.Subagent]; ok && s.ag != nil {
 					continue // stopSubs denies these on the child process
