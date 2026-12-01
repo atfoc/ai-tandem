@@ -127,6 +127,8 @@ func (m *Manager) MessageSubagentBy(chatID, by, sid, text string) (string, error
 		return "", fmt.Errorf("subagent %s already has %d messages waiting for its next turn: nothing was sent", sid, maxSubMessages)
 	}
 
+	m.skipSubAsks(c, s, &out) // a question it waits on is skipped: the message comes right after, and it sees both
+
 	// Waiting: the message starts its next turn at once.
 	if s.meta.Waiting && s.ag != nil && s.carry == nil {
 		s.msgs = append(s.msgs, text)

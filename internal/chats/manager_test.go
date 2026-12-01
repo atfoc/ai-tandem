@@ -55,6 +55,28 @@ type fakeAgent struct {
 	sendPaused   chan struct{}          // closed when a Send is waiting for sendPause
 	steers       [][]agent.ContentBlock // the messages steered into its turn
 	steerErr     error                  // non-nil: Steer refuses with it
+	answers      []askReply             // the replies Answer took (agent.Asker)
+}
+
+// askReply is a reply a fake agent's Answer took.
+type askReply struct {
+	id      string
+	answers []agent.AskAnswer
+	skip    string
+}
+
+// Answer takes the reply to an ask the agent raised (agent.Asker).
+func (a *fakeAgent) Answer(id string, answers []agent.AskAnswer, skip string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.answers = append(a.answers, askReply{id, answers, skip})
+	return nil
+}
+
+func (a *fakeAgent) replies() []askReply {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]askReply(nil), a.answers...)
 }
 
 func (a *fakeAgent) Events() <-chan agent.Event { return a.ch }

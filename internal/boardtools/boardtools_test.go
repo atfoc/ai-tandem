@@ -35,7 +35,7 @@ func TestTools(t *testing.T) {
 	if IsTool("rm_rf") {
 		t.Error("IsTool accepted an unknown tool")
 	}
-	for _, tname := range []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"} {
+	for _, tname := range []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent", "answer_subagent"} {
 		if IsTool(tname) {
 			t.Errorf("IsTool(%q) = true, spawn-family names are not board tools", tname)
 		}
@@ -43,7 +43,7 @@ func TestTools(t *testing.T) {
 }
 
 func TestSpawnFamily(t *testing.T) {
-	want := []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"}
+	want := []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent", "answer_subagent"}
 	if len(SpawnFamily) != len(want) {
 		t.Fatalf("len(SpawnFamily) = %d, want %d", len(SpawnFamily), len(want))
 	}
@@ -267,7 +267,7 @@ func TestSpawnFamilyHasResume(t *testing.T) {
 	for _, tool := range SpawnFamily {
 		names = append(names, tool.Name)
 	}
-	if want := []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"}; !reflect.DeepEqual(names, want) {
+	if want := []string{"spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent", "answer_subagent"}; !reflect.DeepEqual(names, want) {
 		t.Fatalf("SpawnFamily names %v, want %v", names, want)
 	}
 	tool := SpawnFamily[3]

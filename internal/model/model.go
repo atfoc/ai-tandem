@@ -838,6 +838,9 @@ type Subagent struct {
 	// BgWaiting is set while the subagent waits (Waiting) and its own background work is part of
 	// what it waits on; false whenever Waiting is false.
 	BgWaiting bool `json:"bgWaiting,omitempty"`
+	// AskWaiting is set while the subagent's process is held on an ask its orchestrator has not
+	// answered yet (asks.go). It is not kept across a restart: no process is left to hold.
+	AskWaiting bool `json:"askWaiting,omitempty"`
 	// Session is the session its process runs on, recorded when it is started (Claude, pi) or when
 	// the agent reports it (Cursor); "" for a record from before, which cannot be resumed.
 	Session string `json:"session,omitempty"`

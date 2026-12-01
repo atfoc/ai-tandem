@@ -79,6 +79,7 @@ export function toolVerb(name: string, input: any, nameOf: BoardNames = noNames)
     case "stop_subagent": return "Stopping subagent";
     case "resume_subagent": return "Resuming subagent";
     case "message_subagent": return "Messaging subagent";
+    case "answer_subagent": return "Answering subagent";
     case "list_subagent_models": return "Listing subagent models";
     default: return short(name);
   }
@@ -112,6 +113,7 @@ export function toolDone(name: string, input: any, result: string | undefined, n
     case "stop_subagent": return "Stopped subagent";
     case "resume_subagent": return "Resumed subagent";
     case "message_subagent": return "Messaged subagent";
+    case "answer_subagent": return "Answered subagent";
     case "list_subagent_models": return "Listed subagent models";
     default: return short(name);
   }

@@ -128,13 +128,16 @@ func TestAskByToolClosedWithTheTurn(t *testing.T) {
 	}
 }
 
-func TestAskByToolSubagentIsSkipped(t *testing.T) {
+func TestAskByToolSubagentNeedsARunningSubagent(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	v := e.create(model.Claude, gOne, "")
-	text, err := e.m.AskByTool(v.ID, "s1", askQs)
-	if err != nil || text != askSkippedText {
-		t.Fatalf("%q, %v", text, err)
+	// No such subagent: the ask is not raised, and is no card in front of the person.
+	if _, err := e.m.AskByTool(v.ID, "s1", askQs); err == nil || err.Error() != AskClosedText {
+		t.Fatalf("%v", err)
+	}
+	if kinds := e.items(v.ID); len(kinds) != 0 {
+		t.Fatalf("items %v", kinds)
 	}
 	if _, err := e.m.AskByTool(v.ID, "", nil); err == nil {
 		t.Fatal("no questions accepted")

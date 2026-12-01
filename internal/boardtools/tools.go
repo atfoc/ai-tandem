@@ -230,6 +230,29 @@ var SpawnFamily = []Tool{
 		}, "sid", "message"),
 		Summary: `{"sid": "<sid>", "message": "..."}`,
 	},
+	{
+		Name: "answer_subagent",
+		Description: "Answer a question that a subagent you started has asked, by sid and ask id. The app hands you the question in a " +
+			"<subagent-question> block written by the app, not by the user, and the subagent waits, its work held, until you answer. " +
+			"Give one answer per question, in order: the suggested labels you pick (several only where the question is multiple-choice) " +
+			"or your own text; or set skip true to have it go on with its best judgment. The subagent gets your answer as it would a person's, " +
+			"and does not learn who gave it. If the answer is the person's to give, ask the person first with your own ask tool, then pass their answer on. " +
+			"It returns at once. An error says the question is not open: it was answered or skipped, or the subagent was stopped or has ended. " +
+			"A message_subagent to a subagent that waits on a question skips the question.",
+		Schema: obj(props{
+			"sid":   str("subagent id, as in the <subagent-question> block"),
+			"askId": str("ask id, as in the <subagent-question> block"),
+			"answers": map[string]any{
+				"type": "array", "description": "one answer per question, in order; omit with skip",
+				"items": obj(props{
+					"picked": map[string]any{"type": "array", "items": str(""), "description": "labels of the suggested answers picked, exactly as the block gives them"},
+					"own":    str("your own answer, instead of or besides the labels"),
+				}),
+			},
+			"skip": map[string]any{"type": "boolean", "description": "true to skip the question: the subagent goes on with its best judgment"},
+		}, "sid", "askId"),
+		Summary: `{"sid": "<sid>", "askId": "<ask id>", "answers"?: [{"picked"?: ["<label>"], "own"?: "..."}], "skip"?: false}`,
+	},
 }
 
 // UsageTools are the tools every chat's agent and every subagent has, with or without a board or

@@ -698,6 +698,38 @@ func (r *Relay) callSpawnFamily(caller chats.Caller, name string, args json.RawM
 			return err.Error(), true
 		}
 		return receipt, false
+	case "answer_subagent":
+		var p struct {
+			SID     string `json:"sid"`
+			AskID   string `json:"askId"`
+			Answers []struct {
+				Picked []string `json:"picked"`
+				Own    string   `json:"own"`
+			} `json:"answers"`
+			Skip bool `json:"skip"`
+		}
+		if len(args) > 0 && string(args) != "null" {
+			if err := json.Unmarshal(args, &p); err != nil {
+				return "invalid answer_subagent arguments", true
+			}
+		}
+		if strings.TrimSpace(p.SID) == "" {
+			return "sid is required", true
+		}
+		if strings.TrimSpace(p.AskID) == "" {
+			return "askId is required", true
+		}
+		reply := chats.AskReply{Skip: p.Skip}
+		if !p.Skip {
+			for _, a := range p.Answers {
+				reply.Answers = append(reply.Answers, agent.AskAnswer{Picked: a.Picked, Own: strings.TrimSpace(a.Own)})
+			}
+		}
+		receipt, err := r.Chats.AnswerSubagentBy(caller.Meta.ID, caller.SID, p.SID, p.AskID, reply)
+		if err != nil {
+			return err.Error(), true
+		}
+		return receipt, false
 	case "list_subagent_models":
 		return r.listSubagentModels(caller, args)
 	default:

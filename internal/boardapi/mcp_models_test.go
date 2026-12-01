@@ -108,12 +108,12 @@ var claudeRows = []string{
 func TestListModelsListed(t *testing.T) {
 	e := newEnv(t)
 	last := func(names []string) string { return names[len(names)-1] }
-	if got := e.listNames(e.token); len(got) != 14 || last(got) != "message_subagent" {
+	if got := e.listNames(e.token); len(got) != 15 || last(got) != "answer_subagent" {
 		t.Fatalf("board chat: %v", got)
 	}
 	for _, kind := range kinds {
 		_, tok := e.createChat(kind)
-		want := []string{"get_usage", "spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"}
+		want := []string{"get_usage", "spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent", "answer_subagent"}
 		if kind == model.Pi || kind == model.Cursor { // no native ask tool: the Tandem one
 			want = append([]string{"get_usage", "ask_user"}, want[1:]...)
 		}

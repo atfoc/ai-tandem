@@ -738,7 +738,10 @@ func (m *Manager) handleSubEv(c *Chat, sid string, ev agent.Event) {
 	case agent.EvSub:
 		return // adapters never emit EvSub for the app-spawned process itself
 	case agent.EvAskRequest:
-		skipSubAsk(s.ag, ev.PermID) // a subagent's ask never becomes a card
+		// Held for its orchestrator, never a card in front of the person (subasks.go).
+		if !m.raiseSubAsk(c, s, ev.PermID, ev.ToolName, ev.ToolID, ev.Input, nil, &out, &aft) {
+			skipSubAsk(s.ag, ev.PermID)
+		}
 	case agent.EvPermRequest:
 		if s.meta.Status != model.SubRunning {
 			return

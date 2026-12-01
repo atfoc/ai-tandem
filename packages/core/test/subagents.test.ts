@@ -448,3 +448,8 @@ test("subRunCounts: the roots and every subagent they started, the ones that wor
   assert.deepEqual(subRunCounts({ x: sub({ id: "x", parent: "x" }) }, [sub({ id: "x", parent: "x" }), sub({ id: "" })]), { count: 2, running: 2, background: false });
   assert.deepEqual(subRunCounts(undefined, []), { count: 0, running: 0, background: false });
 });
+
+test("subLine: a running subagent held on an ask says it waits for its orchestrator's answer", () => {
+  assert.deepEqual(subLine(call(), sub({ askWaiting: true })), { text: "Waiting for its orchestrator's answer", tone: "muted" });
+  assert.equal(subLine(call(), sub({ status: "completed", askWaiting: true, summary: "x" })).text, "Done · x", "a finished one waits for nothing");
+});

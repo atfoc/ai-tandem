@@ -100,6 +100,9 @@ export function subLine(it: Item, sa: Subagent, items?: Item[], nameOf?: BoardNa
   return sa.network ? { ...line, text: `${line.text} · ${NETWORK_MARK}` } : line;
 }
 
+/** The line of a subagent whose ask its orchestrator has not answered yet. */
+export const ASK_WAITING = "Waiting for its orchestrator's answer";
+
 /** What marks a worker that has network access, on its row and in its header. */
 export const NETWORK_MARK = "network: any host";
 
@@ -107,6 +110,7 @@ function subLineOf(it: Item, sa: Subagent, items?: Item[], nameOf?: BoardNames, 
   if (sa.notCarried) return { text: NOT_CARRIED, tone: "muted" };
   if (sa.status === "paused") return { text: pausedLine(sa), tone: "error" };
   if (sa.status === "running" && sa.retry?.attempt) return { text: retryLine(sa.retry, now), tone: "muted" };
+  if (sa.status === "running" && sa.askWaiting) return { text: ASK_WAITING, tone: "muted" };
   if (subWaiting(sa)) return { text: subWaitingText(sa, subs), tone: "muted" };
   switch (sa.status) {
     case "running": return { text: subActivity(sa, items, nameOf), tone: "live" };

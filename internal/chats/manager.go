@@ -136,6 +136,8 @@ type Chat struct {
 	subs           map[string]*sub                          // sid → subagent; loaded with tr (see trOf)
 	subByTool      map[string]string                        // Agent/Task tool call id → sid
 	askWaits       map[string]chan string                   // request id → the waiting ask_user call (see AskByTool)
+	subAsks        map[string]*subAsk                       // ask id → the open ask of a subagent, held for its orchestrator (subasks.go)
+	askSeq         int                                      // counts the subagents' asks raised, for their order
 	pendingLinks   []pendingSpawnLink                       // unlinked app-spawned subs waiting for a matching spawn tool item
 	splitRun       *splitRun                                // the context split being taken now (see ContextSplit)
 	shown          subCounts                                // the subagent counts of the chat view clients were last sent (see emitCounts)
@@ -1797,6 +1799,8 @@ func (m *Manager) sendOnPrompt(c *Chat, text, context string, refs []model.Refer
 	if subs := pausedOrStopped(c, ""); len(subs) > 0 {
 		blocks = append(blocks, agent.ContentBlock{Text: pausedListBlock(subs, true)})
 	}
+	// the questions of subagents that still wait for its answer
+	blocks = append(blocks, m.takeAskBlocks(c, "", true, &out)...)
 	blocks = append(blocks, pictures...) // directly before the block of the user's text
 	blocks = append(blocks, agent.ContentBlock{Text: withReferences(refs, text)})
 	m.markSent(imgs) // ahead of the message: from here on it stays, whatever the agent answers

@@ -247,6 +247,7 @@ func (m *Manager) link(c *Chat, otr *transcript.Transcript, parent, tool, sid st
 // are not known to have reached it, and nothing is tried twice for a subagent. c.mu held.
 func (m *Manager) endSub(c *Chat, s *sub, out *outbox) (leftApproval bool) {
 	s.msgs = nil // a message that was still waiting has nobody to read it
+	m.closeSubAsks(c, s, out)
 	if d := s.carry; d != nil {
 		s.carry = nil
 		if !d.settled {

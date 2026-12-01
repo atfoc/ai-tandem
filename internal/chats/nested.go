@@ -235,7 +235,7 @@ func (m *Manager) deliverSub(c *Chat, s *sub, out *outbox) *carry {
 	if c.deleted || c.tr == nil || !s.app || s.meta.Status != model.SubRunning || !s.meta.Waiting || s.ag == nil || s.carry != nil {
 		return nil
 	}
-	if len(owedTo(c, s.meta.ID)) == 0 && len(unlisted(c, s)) == 0 && len(s.msgs) == 0 {
+	if len(owedTo(c, s.meta.ID)) == 0 && len(unlisted(c, s)) == 0 && len(s.msgs) == 0 && freshAsks(c, s.meta.ID) == 0 {
 		return nil
 	}
 	tr, err := m.subTr(c, s)
@@ -252,6 +252,7 @@ func (m *Manager) deliverSub(c *Chat, s *sub, out *outbox) *carry {
 	} else {
 		blocks = append(blocks, agent.ContentBlock{Text: resultsBlock(taken, runningKids(c, s.meta.ID), false, true)})
 	}
+	blocks = append(blocks, m.takeAskBlocks(c, s.meta.ID, false, out)...)
 	d.blocks = blocks
 	if list := pausedOrStopped(c, s.meta.ID); len(list) > 0 {
 		d.blocks = append(d.blocks, agent.ContentBlock{Text: pausedListBlock(list, false)})

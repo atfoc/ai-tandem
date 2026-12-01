@@ -46,27 +46,9 @@ func (m *Manager) AnswerAsk(id, branch, asker, requestID string, r AskReply) err
 	}
 	var answers []model.Answer
 	if !r.Skip {
-		_, items := tr.Snapshot()
-		var it model.Item
-		for _, x := range items {
-			if x.Kind == "ask" && x.RequestID == requestID && x.Subagent == asker && x.Decided == "" {
-				it = x
-			}
-		}
-		var qs []agent.AskQuestion
-		_ = json.Unmarshal(it.Input, &qs)
-		if len(r.Answers) != len(qs) {
-			return errors.New("every question needs an answer")
-		}
-		for i, a := range r.Answers {
-			if len(a.Picked) == 0 && a.Own == "" {
-				return errors.New("every question needs an answer")
-			}
-			if qs[i].Secret {
-				answers = append(answers, model.Answer{Hidden: true})
-			} else {
-				answers = append(answers, model.Answer{Picked: a.Picked, Own: a.Own})
-			}
+		answers, err = checkAnswers(qsOf(c, asker, requestID), r)
+		if err != nil {
+			return err
 		}
 	}
 	if w := askWaiter(c, asker, requestID); w != nil {
@@ -79,6 +61,26 @@ func (m *Manager) AnswerAsk(id, branch, asker, requestID string, r AskReply) err
 		d = m.deliver(c, &out)
 	}
 	return nil
+}
+
+// checkAnswers checks that r answers every question of qs and returns the answers as the card
+// keeps them: a secret question's answer is hidden.
+func checkAnswers(qs []agent.AskQuestion, r AskReply) ([]model.Answer, error) {
+	if len(r.Answers) != len(qs) {
+		return nil, errors.New("every question needs an answer")
+	}
+	var answers []model.Answer
+	for i, a := range r.Answers {
+		if len(a.Picked) == 0 && a.Own == "" {
+			return nil, errors.New("every question needs an answer")
+		}
+		if qs[i].Secret {
+			answers = append(answers, model.Answer{Hidden: true})
+		} else {
+			answers = append(answers, model.Answer{Picked: a.Picked, Own: a.Own})
+		}
+	}
+	return answers, nil
 }
 
 func answerOn(ag agent.Agent, requestID string, answers []agent.AskAnswer, skip string) error {
@@ -115,8 +117,8 @@ func (m *Manager) skipAsks(c *Chat, out *outbox) {
 	m.permsClosed(c, before, ups, out)
 }
 
-// skipSubAsk answers an ask of a subagent as skipped at once: a subagent's ask is for its
-// orchestrator, and never a card in front of the person. c.mu held.
+// skipSubAsk answers an ask as skipped at once: one that cannot be held for an orchestrator (a
+// native Task's, or one of a subagent that has ended) is never a card in front of the person. c.mu held.
 func skipSubAsk(ag agent.Agent, requestID string) {
 	_ = answerOn(ag, requestID, nil, agent.SkipSkipped)
 }
@@ -191,13 +193,13 @@ func (m *Manager) AskByTool(chatID, sid string, qs []agent.AskQuestion) (string,
 // AskByToolCtx is AskByTool that also returns when ctx ends. The result is the answers as text, or
 // a skip text; the error is for an ask that closed with no answer (the turn ended, the chat was
 // stopped), and for one that could not be raised. A subagent's ask is for its orchestrator and
-// never a card: it is answered as skipped at once.
+// never a card: see subAskByTool.
 func (m *Manager) AskByToolCtx(ctx context.Context, chatID, sid string, qs []agent.AskQuestion) (string, error) {
 	if len(qs) == 0 {
 		return "", errors.New("questions is required")
 	}
 	if sid != "" {
-		return askSkippedText, nil
+		return m.subAskByTool(ctx, chatID, sid, qs)
 	}
 	input, err := json.Marshal(qs)
 	if err != nil {

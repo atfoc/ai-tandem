@@ -77,7 +77,7 @@ func TestSpawnToolsNameOnlyUsableAgents(t *testing.T) {
 		t.Fatalf("agent enums with no usable agent = %v", got)
 	}
 	names := e.listNames(plain)
-	if !joinEq(names, []string{"get_usage", "spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent"}) {
+	if !joinEq(names, []string{"get_usage", "spawn_subagent", "stop_subagent", "list_subagent_models", "resume_subagent", "message_subagent", "answer_subagent"}) {
 		t.Fatalf("tools with no usable agent = %v", names)
 	}
 }

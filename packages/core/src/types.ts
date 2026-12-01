@@ -393,6 +393,7 @@ export type Subagent = {
   delivery?: SubDelivery;
   notCarried?: boolean; // a copy's record of one still running in the source when the copy was made: stopped, nothing owed
   waiting?: boolean; // running, its own turn ended: subagents it started still run, or their results have not reached it yet
+  askWaiting?: boolean; // running, held on an ask its orchestrator has not answered yet
   bgWaiting?: boolean; // with waiting: its own background work is part of what it waits on
   session?: string; // the session its process runs on, recorded when it is started; absent for a record from before, which cannot be resumed
   retry?: Retry; // set while it is being retried after a temporary error (status running); absent otherwise

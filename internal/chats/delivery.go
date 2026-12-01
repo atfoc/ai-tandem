@@ -314,7 +314,7 @@ func (m *Manager) deliver(c *Chat, out *outbox) *carry {
 	if p := m.parentOf(c); p.Archived || p.InstructionsSent { // a branch's flags are its top-level chat's
 		return nil
 	}
-	if len(owedSubs(c)) == 0 {
+	if len(owedSubs(c)) == 0 && freshAsks(c, "") == 0 {
 		return nil
 	}
 	// The cap (see cap.go). A turn of the app's own is not started at it: nothing is taken, so the
@@ -325,9 +325,12 @@ func (m *Manager) deliver(c *Chat, out *outbox) *carry {
 		return nil
 	}
 	d, taken, ups := m.carryOwed(c, false, out)
-	if d == nil {
+	if d == nil && freshAsks(c, "") == 0 {
 		m.releaseTurn(c)
 		return nil
+	}
+	if d == nil { // a turn for the questions of subagents alone: it carries no result
+		d = &carry{again: map[string]bool{}}
 	}
 	ups = append(ups, c.tr.CloseOpen()...)
 	c.tr.SetStatus(model.StatusThinking)
@@ -336,10 +339,13 @@ func (m *Manager) deliver(c *Chat, out *outbox) *carry {
 	if b := m.boardContextBlock(c); b != nil { // every board chat message names its board
 		blocks = append(blocks, *b)
 	}
-	blocks = append(blocks, agent.ContentBlock{Text: subResultsBlock(taken, runningKids(c, ""), false)})
+	if len(taken) > 0 {
+		blocks = append(blocks, agent.ContentBlock{Text: subResultsBlock(taken, runningKids(c, ""), false)})
+	}
 	if subs := pausedOrStopped(c, ""); len(subs) > 0 {
 		blocks = append(blocks, agent.ContentBlock{Text: pausedListBlock(subs, false)})
 	}
+	blocks = append(blocks, m.takeAskBlocks(c, "", false, out)...)
 	if err := c.tr.Flush(false); err != nil {
 		log.Printf("chats: flush %s: %v", c.meta.ID, err)
 	}
