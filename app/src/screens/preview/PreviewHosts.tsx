@@ -11,6 +11,7 @@ import { useTokens } from "../../ui/theme.tsx";
 import { usePhone } from "../../ui/useLayout.ts";
 import { useOverlayClose } from "../../ui/useOverlayClose";
 import { PreviewPanel } from "./PreviewPanel.tsx";
+import { usePreviewSummary } from "./usePreviewSummary.ts";
 import { closePreview, openPreview, usePreviewSelection } from "./selection.ts";
 
 export function dockWidth(width: number, phone: boolean): number {
@@ -36,8 +37,16 @@ function keyOf(chat: string, branch: string, sid?: string) {
 
 export function PreviewButton({ chat, sid, branch }: { chat: string; sid?: string; branch?: string }) {
   const phone = usePhone();
-  return <Button label="Preview" title="Open Browser Preview" testID="open-browser-preview" size={phone ? "touch" : "sm"} tone="ghost"
-    onPress={() => openPreview(chat, sid, branch)} />;
+  const { approvals, previews } = usePreviewSummary(chat);
+  // A parent's button counts its subagents' approvals too; a subagent's button only its own.
+  const mine = (x: { sid?: string }) => sid ? x.sid === sid : true;
+  const pending = approvals.filter(mine).length;
+  const live = previews.filter(mine).filter((p) => p.state === "ready" || p.state === "starting");
+  const soon = live.find((p) => p.stopsIn && !p.pinned);
+  const detail = pending ? `${pending} to approve` : soon ? `stops in ${Math.max(1, Math.ceil((soon.stopsIn ?? 0) / 60))} min` : "";
+  const label = ["Preview", live.some((p) => p.pinned) ? "📌" : live.length ? "●" : "", pending ? `· ${pending}` : ""].filter(Boolean).join(" ");
+  return <Button label={label} title={detail ? `Open Browser Preview · ${detail}` : "Open Browser Preview"} testID="open-browser-preview"
+    size={phone ? "touch" : "sm"} tone={pending ? "primary" : "ghost"} onPress={() => openPreview(chat, sid, branch)} />;
 }
 
 export function PreviewDock({ width }: { width: number }) {

@@ -34,9 +34,16 @@ export type BrowserPreview = {
   browser?: BrowserState;
   controller?: "you" | "other" | "agent";
   attached?: boolean;
+  pinned?: boolean;
+  stopsIn?: number;
+  sid?: string;
 };
 export type PreviewTool = { name: string; state: string; reason?: string; recovery?: string };
-export type PreviewApproval = { id: string; kind?: "launch" | "origin"; description?: string; launch?: PreviewConfig; origin?: string };
+export type PreviewApproval = {
+  id: string; kind?: "launch" | "origin"; description?: string; launch?: PreviewConfig; origin?: string; url?: string;
+  sid?: string; branch?: string; adHoc?: boolean; loopback?: boolean; changed?: string[];
+};
+export type PreviewGrant = { project: string; kind: "launch" | "attach" | "origin"; key: string };
 export type PreviewInventory = {
   configs?: PreviewConfig[];
   previews?: BrowserPreview[];

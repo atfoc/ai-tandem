@@ -9,6 +9,7 @@ import { setState, getState, applySnapshot, applySection, dropLeftBehind, dropSe
   type ThreadKey } from "./store.ts";
 import { boardSide } from "./ports.ts";
 import { applyAliases } from "./aliases.ts";
+import { setPreviewState } from "./previewstate.ts";
 import { applySettings } from "./settings.ts";
 import { ALIASES_EVENT } from "../aliasesapi.ts";
 import { subKey } from "../logic/subagents.ts";
@@ -60,7 +61,7 @@ function onStreamState(st: StreamState) {
 /** The events that are about a thing of a server: every id in them is that server's own, and the page's key of the thing
  *  has the server in it (logic/keys.ts). The others are about the server itself. */
 const OF_A_THING = new Set(["groups", "defaults", "board", "board_removed", "chat", "chat_removed", "branch_state", "tree", "chat_items", "sub",
-  "sub_items", "held", "release_request", "superseded", "rpc", "scene", "writer"]);
+  "sub_items", "preview_state", "held", "release_request", "superseded", "rpc", "scene", "writer"]);
 
 async function handle(m: Envelope) {
   if ("app" in m) return onApp(m.app);
@@ -122,6 +123,7 @@ async function onEvent(server: string, m: any) {
     case "branch_state": if (m.state?.chat) applyState(stateIn(on, m.state)); return; // before the `chat` event of the same change, and for any branch
     case "tree": if (m.chat) applyTree({ ...m, chat: key(m.chat) }); return; // after the `branch_state` and `chat` events of the same change
     case "chat_items": if (m.chat) { const chat = key(m.chat); applyItems(chat, branchKey(chat, m.branch), m.version, m.updates ?? []); } return;
+    case "preview_state": if (m.chat) setPreviewState(key(m.chat), m); return; // a chat's pending Browser Preview approvals and live previews
     case "sub": if (m.chat) return applySub(branchKey(key(m.chat), m.branch), m.subagent); return; // queued while its branch's list loads
     case "sub_items": if (m.chat) { const chat = key(m.chat); applyItems(chat, subKey(branchKey(chat, m.branch), m.sub), m.version, m.updates ?? []); } return;
     case "defaults": if (on) setSectionDefaults(on, m.defaults ?? { groups: {} }); else setState({ defaults: m.defaults }); return;

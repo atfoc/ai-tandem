@@ -154,8 +154,100 @@ func TestPreviewModeAndFrameMetadata(t *testing.T) {
 	if frame.Data != "AAAA" || frame.MimeType != "image/jpeg" || frame.Viewport.Width != 375 || frame.Viewport.Height != 812 {
 		t.Fatalf("frame metadata = %+v", frame)
 	}
-	if frame.URL != "http://localhost:3456/?code=%5Bredacted%5D#%5Bredacted%5D" ||
-		len(frame.Tabs) != 1 || frame.Tabs[0].URL != "http://localhost:3456/?code=%5Bredacted%5D" {
-		t.Fatalf("raw browser URL was not sanitized: %+v", frame)
+	if frame.URL != "http://localhost:3456/?code=session-secret#auth-fragment" ||
+		len(frame.Tabs) != 1 || frame.Tabs[0].URL != "http://localhost:3456/?code=tab-secret" {
+		t.Fatalf("live browser URL was not kept in full: %+v", frame)
+	}
+}
+
+func TestPreviewLoopbackNamesAreOneOrigin(t *testing.T) {
+	if !containsOrigin([]string{"http://localhost:8765"}, "http://127.0.0.1:8765") ||
+		!containsOrigin([]string{"http://[::1]:8765"}, "http://localhost:8765") ||
+		containsOrigin([]string{"http://localhost:8765"}, "http://127.0.0.1:8766") ||
+		containsOrigin([]string{"http://localhost:8765"}, "https://localhost:8765") {
+		t.Fatal("loopback origin comparison is wrong")
+	}
+	if got := expandOrigin("http://localhost:1"); len(got) != 3 {
+		t.Fatalf("expandOrigin = %v", got)
+	}
+	if got := expandOrigin("https://example.com"); len(got) != 1 {
+		t.Fatalf("expandOrigin = %v", got)
+	}
+}
+
+func TestPreviewAlwaysGrantAndWaiting(t *testing.T) {
+	path := t.TempDir() + "/grants.json"
+	m := New(Options{GrantsPath: path})
+	t.Cleanup(m.Close)
+	scope := Scope{Chat: "chat", Branch: "main", Workspace: t.TempDir(), Kind: model.Claude}
+	ctx := context.Background()
+	// An answer in the thread finishes the waiting call.
+	go func() {
+		for range 100 {
+			if list := m.Overview(scope, "", nil).Approvals; len(list) > 0 {
+				_, _ = m.Decide(scope, list[0].ID, "always")
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	res, err := m.CallWait(ctx, func() (any, error) {
+		return m.RequestStart(scope, LaunchRequest{Name: "web", URL: "http://example.test:3456"}, nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := res.(Info); !ok {
+		t.Fatalf("waiting call returned %T", res)
+	}
+	if got := New(Options{GrantsPath: path}).Grants(scope); len(got) != 1 || got[0].Kind != "attach" {
+		t.Fatalf("grant was not persisted: %+v", got)
+	}
+	// The remembered grant covers a second request without a card.
+	res, err = m.RequestStart(scope, LaunchRequest{Name: "web2", URL: "http://example.test:3456"}, nil)
+	if _, ok := res.(Info); err != nil || !ok {
+		t.Fatalf("remembered grant asked again: %T %v", res, err)
+	}
+}
+
+func TestPreviewDenyReturnsDeniedError(t *testing.T) {
+	m := New(Options{})
+	t.Cleanup(m.Close)
+	scope := Scope{Chat: "chat", Branch: "main", Workspace: t.TempDir(), Kind: model.Claude}
+	go func() {
+		for range 100 {
+			if list := m.Overview(scope, "", nil).Approvals; len(list) > 0 {
+				_, _ = m.Decide(scope, list[0].ID, "deny")
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	_, err := m.CallWait(context.Background(), func() (any, error) {
+		return m.RequestStart(scope, LaunchRequest{URL: "http://example.test:3456"}, nil)
+	})
+	if ErrorCode(err) != "denied" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestPreviewGrantsFollowTheProjectNotTheClone(t *testing.T) {
+	m := New(Options{GrantsPath: t.TempDir() + "/g.json"})
+	t.Cleanup(m.Close)
+	source := Scope{Chat: "c", Branch: "main", Workspace: t.TempDir(), Project: "/src/app", Kind: model.Claude}
+	clone := Scope{Chat: "c", Branch: "main", SID: "w1", Workspace: t.TempDir(), Project: "/src/app", Kind: model.Codex}
+	m.grants.add(Grant{Project: m.project(source), Kind: "attach", Key: originKey("http://localhost:3456")})
+	res, err := m.RequestStart(clone, LaunchRequest{URL: "http://127.0.0.1:3456"}, nil)
+	if _, ok := res.(Info); err != nil || !ok {
+		t.Fatalf("a clone of the project asked again: %T %v", res, err)
+	}
+}
+
+func TestPreviewToolsCarryReadOnlyAnnotations(t *testing.T) {
+	for _, tool := range Tools() {
+		readOnly := tool.Annotations["readOnlyHint"] == true
+		if tool.Name == "browser_snapshot" && !readOnly || tool.Name == "browser_click" && readOnly {
+			t.Fatalf("%s annotations = %v", tool.Name, tool.Annotations)
+		}
 	}
 }

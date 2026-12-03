@@ -120,11 +120,31 @@ func TestPreviewLaunchAttach(t *testing.T) {
 			t.Errorf("accepted URL %q", bad)
 		}
 	}
-	cfg, err := ResolveLaunch(root, LaunchRequest{URL: "https://localhost:8443/login#" + "token"})
+	cfg, err := ResolveLaunch(root, LaunchRequest{URL: "https://localhost:8443/login#/projects/42?tab=a&token=abc"})
 	if err != nil || !cfg.Attached() || cfg.Port != 8443 {
 		t.Fatalf("attachment = %+v, %v", cfg, err)
 	}
-	if strings.Contains(cfg.Describe().URL, "#token") {
-		t.Fatal("attachment description exposed the URL fragment")
+	if got := cfg.Describe().URL; strings.Contains(got, "abc") || !strings.Contains(got, "#/projects/42?tab=a&token=%5Bredacted%5D") {
+		t.Fatalf("hash route or secret handled wrongly: %s", got)
+	}
+	for raw, want := range map[string]string{
+		"http://localhost:1/#/login":                 "http://localhost:1/#/login",
+		"http://localhost:1/#access_token=x&state=y": "http://localhost:1/#access_token=%5Bredacted%5D&state=y",
+		"http://localhost:1/?token=x&tab=a":          "http://localhost:1/?token=%5Bredacted%5D&tab=a",
+	} {
+		if got := displayLaunchURL(raw); got != want {
+			t.Errorf("displayLaunchURL(%q) = %q, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestHashRouteSurvivesEverywhere(t *testing.T) {
+	const raw = "http://localhost:5173/#/fixture?name=fight-boss"
+	cfg, err := ResolveLaunch(t.TempDir(), LaunchRequest{URL: raw})
+	if err != nil || cfg.URL != raw {
+		t.Fatalf("resolved URL = %q, %v", cfg.URL, err)
+	}
+	if got := displayLaunchURL(raw); got != raw {
+		t.Fatalf("display URL = %q", got)
 	}
 }

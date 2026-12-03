@@ -488,6 +488,11 @@ func (p *proc) onRequest(id json.RawMessage, method string, raw json.RawMessage)
 			_ = p.conn.reply(id, nil, &rpcError{Code: -32601, Message: "unsupported Codex MCP elicitation"})
 			return
 		}
+		if req.ServerName == "preview" {
+			// Tandem gates Browser Preview itself; the person sees one approval, not two.
+			_ = p.conn.reply(id, map[string]any{"action": "accept", "content": map[string]any{}}, nil)
+			return
+		}
 		name = "mcp__" + req.ServerName + "__" + req.MCPApproval.Tool
 		description := req.Message
 		if len(req.MCPApproval.Args) > 0 && string(req.MCPApproval.Args) != "null" {

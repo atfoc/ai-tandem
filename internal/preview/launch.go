@@ -91,9 +91,29 @@ func (c LaunchConfig) Attached() bool { return c.Executable == "" }
 // Fingerprint distinguishes the actual launch configuration (including
 // environment values) from the redacted description shown for approval.
 func (c LaunchConfig) Fingerprint() string {
-	data, _ := json.Marshal(c) // The fields are all JSON-native values.
+	rel := c
+	rel.Workspace = ""
+	rel.Cwd = c.relative(c.Cwd)
+	rel.Args = make([]string, len(c.Args))
+	for i, arg := range c.Args {
+		rel.Args[i] = c.relative(arg)
+	}
+	rel.Executable = c.relative(c.Executable)
+	data, _ := json.Marshal(rel) // The fields are all JSON-native values.
 	hash := sha256.Sum256(data)
 	return hex.EncodeToString(hash[:])
+}
+
+// relative makes paths inside the workspace workspace-relative so a Git worker
+// clone or linked worktree fingerprints like the source checkout.
+func (c LaunchConfig) relative(value string) string {
+	if c.Workspace == "" || !filepath.IsAbs(value) {
+		return value
+	}
+	if rel, err := filepath.Rel(c.Workspace, value); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) {
+		return "." + string(os.PathSeparator) + rel
+	}
+	return value
 }
 
 func (c LaunchConfig) Describe() LaunchDescription {
@@ -465,22 +485,54 @@ func localPreviewHost(host string) bool {
 	return host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host).IsLoopback()
 }
 
+// displayLaunchURL is the stored/shown view of a URL: path, query and fragment
+// are kept, and only values that look like secrets are replaced.
 func displayLaunchURL(raw string) string {
 	u, err := launchURL(raw)
 	if err != nil {
 		return ""
 	}
-	query := u.Query()
-	for _, values := range query {
-		for i := range values {
-			values[i] = "[redacted]"
+	if u.RawQuery != "" {
+		u.RawQuery = redactPairs(u.RawQuery)
+	}
+	if u.Fragment != "" {
+		frag := u.EscapedFragment()
+		if path, query, ok := strings.Cut(frag, "?"); ok && strings.HasPrefix(path, "/") {
+			// Hash route such as #/projects/42?tab=a.
+			frag = path + "?" + redactPairs(query)
+		} else if strings.Contains(frag, "=") && !strings.HasPrefix(frag, "/") {
+			// OAuth implicit flow: #access_token=...&state=...
+			frag = redactPairs(frag)
+		}
+		u.Fragment = ""
+		u.RawFragment = frag
+		if decoded, err := url.PathUnescape(frag); err == nil {
+			u.Fragment = decoded
 		}
 	}
-	u.RawQuery = query.Encode()
-	if u.Fragment != "" {
-		u.Fragment = "[redacted]"
-	}
 	return u.String()
+}
+
+func redactPairs(query string) string {
+	parts := strings.Split(query, "&")
+	for i, part := range parts {
+		key, _, ok := strings.Cut(part, "=")
+		if !ok {
+			continue
+		}
+		if name, err := url.QueryUnescape(key); err == nil && secretURLKey(name) {
+			parts[i] = key + "=%5Bredacted%5D"
+		}
+	}
+	return strings.Join(parts, "&")
+}
+
+func secretURLKey(key string) bool {
+	switch strings.ToLower(key) {
+	case "code", "key", "sig", "signature", "auth", "state_token":
+		return true
+	}
+	return sensitiveLaunchKey(key)
 }
 
 func launchRedactor(cfg LaunchConfig) *strings.Replacer {

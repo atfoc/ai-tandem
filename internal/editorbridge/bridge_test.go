@@ -1003,7 +1003,7 @@ func TestEventsRows(t *testing.T) {
 		"own_library": {List, PerNone}, "aliases": {List, PerNone},
 		"chat": {List, PerChat}, "chat_removed": {List, PerChat}, "branch_state": {List, PerChat},
 		"tree": {Content, PerChat}, "chat_items": {Content, PerChat},
-		"sub": {Content, PerChat}, "sub_items": {Content, PerChat},
+		"sub": {Content, PerChat}, "sub_items": {Content, PerChat}, "preview_state": {Content, PerChat},
 	}
 	if len(Events) != len(want) {
 		t.Fatalf("%d rows, want %d", len(Events), len(want))

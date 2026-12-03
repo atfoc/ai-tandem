@@ -13,6 +13,10 @@ type PreviewSubject struct {
 	Kind      model.AgentKind
 	Active    bool
 	Tools     []agent.ToolStatus
+	// Project is the repository that owns remembered grants: the source of a Git worker clone.
+	Project string
+	// Busy is true while the agent is in a turn (or the subagent is running).
+	Busy bool
 }
 
 // PreviewSubject resolves live branch and worker identities without accepting a path from a tool.
@@ -31,6 +35,7 @@ func (m *Manager) PreviewSubject(chat, branch, sid string) (PreviewSubject, erro
 		return PreviewSubject{}, ErrNotFound
 	}
 	workspace, kind := meta.Cwd, meta.Agent
+	project, busy := "", busy(c)
 	if sid != "" {
 		s := c.subs[sid]
 		if s == nil || !s.app || s.meta.Status != model.SubRunning {
@@ -38,8 +43,10 @@ func (m *Manager) PreviewSubject(chat, branch, sid string) (PreviewSubject, erro
 			return PreviewSubject{}, ErrNoSubagent
 		}
 		kind, running = s.meta.Kind, s.ag
+		busy = s.meta.Status == model.SubRunning
 		if s.meta.GitWorkspace.Path != "" {
 			workspace = s.meta.GitWorkspace.Path
+			project = s.meta.GitWorkspace.SourceRoot
 		}
 	}
 	c.mu.Unlock()
@@ -60,7 +67,14 @@ func (m *Manager) PreviewSubject(chat, branch, sid string) (PreviewSubject, erro
 	if fi, err := os.Stat(resolved); err != nil || !fi.IsDir() {
 		return PreviewSubject{}, agent.ErrFolderMissing
 	}
-	out := PreviewSubject{Workspace: resolved, Kind: kind, Active: running != nil}
+	if project != "" {
+		if p, err := filepath.EvalSymlinks(project); err == nil {
+			project = p
+		}
+	} else {
+		project = resolved
+	}
+	out := PreviewSubject{Workspace: resolved, Kind: kind, Active: running != nil, Project: project, Busy: busy}
 	if inv, ok := running.(agent.ToolInventory); ok {
 		out.Tools = inv.ToolInventory()
 	}

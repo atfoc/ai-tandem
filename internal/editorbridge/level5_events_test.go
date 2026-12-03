@@ -17,7 +17,7 @@ func TestEventsOfAClient(t *testing.T) {
 	t.Parallel()
 	list := []string{"groups", "defaults", "board", "board_removed", "chat", "chat_removed", "branch_state",
 		"catalog", "agents", "plan_usage", "own_library", "aliases"}
-	content := []string{"tree", "chat_items", "sub", "sub_items", "scene", "writer"}
+	content := []string{"tree", "chat_items", "sub", "sub_items", "preview_state", "scene", "writer"}
 	never := []string{"servers", "server_state", "server_lists", "library", "library_removed", "section", "server_back", "chat_reload",
 		"hello", "snapshot", "held", "release_request", "superseded", "rpc", "server_stopping"}
 

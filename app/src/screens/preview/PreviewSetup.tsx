@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, Switch, View } from "react-native";
 
 import { Button } from "../../ui/Button.tsx";
@@ -17,9 +17,10 @@ type Props = {
   chooseDevice(value: Device): void;
   busy: boolean;
   act(action: PreviewAction): Promise<void>;
+  extra?: ReactNode;
 };
 
-export function PreviewSetup({ inventory, preview, device, chooseDevice, busy, act }: Props) {
+export function PreviewSetup({ inventory, preview, device, chooseDevice, busy, act, extra }: Props) {
   const t = useTokens();
   const size = usePhone() ? "touch" : "sm";
   const [url, setURL] = useState("");
@@ -125,6 +126,7 @@ export function PreviewSetup({ inventory, preview, device, chooseDevice, busy, a
           <Button label="Allow origin" size={size} disabled={busy || !origin.trim()} onPress={() => run({ action: "grant_origin", previewId: preview.id, url: origin.trim() })} />
         </View>
       </View>}
+      {extra}
     </ScrollView>
   );
 }

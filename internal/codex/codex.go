@@ -322,7 +322,9 @@ func (s *Spawner) threadParams(o agent.SpawnOptions) map[string]any {
 			"default_tools_approval_mode": "approve",
 		}
 		if o.Preview {
-			config["mcp_servers.preview"] = map[string]any{"url": agent.PreviewURL(o.MCP.MCPURL), "required": false, "http_headers": map[string]string{"Authorization": "Bearer " + o.MCP.Token}, "default_tools_approval_mode": "approve"}
+			config["mcp_servers.preview"] = map[string]any{"url": agent.PreviewURL(o.MCP.MCPURL), "required": false, "http_headers": map[string]string{"Authorization": "Bearer " + o.MCP.Token}, "default_tools_approval_mode": "approve",
+				// Preview calls wait for the person's approval for up to about two minutes.
+				"tool_timeout_sec": 300}
 		}
 	}
 	return params

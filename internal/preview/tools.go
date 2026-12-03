@@ -11,6 +11,7 @@ type Tool struct {
 	Description string         `json:"description"`
 	InputSchema map[string]any `json:"inputSchema"`
 	Action      string         `json:"-"`
+	Annotations map[string]any `json:"annotations,omitempty"`
 }
 
 type toolSpec struct {
@@ -81,7 +82,11 @@ func Tools() []Tool {
 				props[name] = map[string]string{"type": typ}
 			}
 		}
-		out = append(out, Tool{Name: spec.name, Description: spec.description, Action: spec.action, InputSchema: map[string]any{
+		var annotations map[string]any
+		if !mutates(spec.action) || spec.action == "tools" || spec.action == "list" || spec.action == "logs" {
+			annotations = map[string]any{"readOnlyHint": true}
+		}
+		out = append(out, Tool{Name: spec.name, Description: spec.description, Action: spec.action, Annotations: annotations, InputSchema: map[string]any{
 			"type": "object", "properties": props, "required": required,
 		}})
 	}
@@ -173,4 +178,4 @@ func ReadLaunchRequest(args map[string]any) (LaunchRequest, error) {
 	return request, err
 }
 
-const Instructions = "For a web run or verification in Tandem, use the Preview MCP tools. Check session_tools and preview_list, then use preview_start with a named launch configuration or an existing app URL. When Tandem requests an approval, tell the user where to approve it in Preview. Use browser snapshots for interactions, browser_screenshot for visual evidence, and browser_errors for runtime failures. Use the phone preset for 375×812 touch testing. After editing a web app, run an automatic browser check if its selected launch entry sets autoVerify to true. An explicit request to verify works independently of that setting. If the required browser action is unavailable, report browser verification blocked with the reason and any checks you completed."
+const Instructions = "For a web run or verification in Tandem, use the Preview MCP tools. Check session_tools and preview_list, then use preview_start with a named launch configuration or an existing app URL. When Tandem requests an approval, the user answers it in the chat and your call waits for the answer; if it returns approval_required, call it again to keep waiting. If a request is denied, do not retry it, and never start the server through the shell to get around it: shell sandboxes may not bind ports, and servers belong to Preview. Keep URLs whole, including path, query and fragment. A preview left idle stops by itself; call preview_start with the same name to restart it. Use browser snapshots for interactions, browser_screenshot for visual evidence, and browser_errors for runtime failures. Use the phone preset for 375×812 touch testing. After editing a web app, run an automatic browser check if its selected launch entry sets autoVerify to true. An explicit request to verify works independently of that setting. If the required browser action is unavailable, report browser verification blocked with the reason and any checks you completed."

@@ -333,7 +333,8 @@ func serve(o options) {
 		Usage:   map[model.AgentKind]server.UsageCheck{},
 		MCPPort: mcpBoundPort, MCPURL: boardapi.Endpoint(mcpBoundPort), MCPUp: mcpUp.Load}
 	previewOptions := preview.Options{WorkerDir: os.Getenv("AIWB_PREVIEW_WORKER_DIR"), Node: os.Getenv("AIWB_PREVIEW_NODE"), Docker: o.dockerBin,
-		BlockedPorts: []int{port, mcpBoundPort}, Check: srv.PreviewScopeActive, SaveImage: cm.SavePreviewImage}
+		BlockedPorts: []int{port, mcpBoundPort}, Check: srv.PreviewScopeActive, SaveImage: cm.SavePreviewImage,
+		Busy: srv.PreviewScopeBusy, GrantsPath: filepath.Join(p.Root, "preview-grants.json"), AutoLaunch: true, AutoAttach: true}
 	if svc != nil {
 		previewOptions.Runner = svc.RunnerFor
 		previewOptions.Prepare = svc.Prepare
@@ -344,6 +345,10 @@ func serve(o options) {
 			}
 			return container.Name(id)
 		}
+	}
+	previewOptions.Notify = func(scope preview.Scope) {
+		sum := srv.Preview.Summary(scope.Chat)
+		br.SendChat(scope.Chat, map[string]any{"type": "preview_state", "chat": scope.Chat, "approvals": sum.Approvals, "previews": sum.Previews})
 	}
 	srv.Preview = preview.New(previewOptions)
 	cm.StopPreviewsForChat = srv.Preview.CancelChat

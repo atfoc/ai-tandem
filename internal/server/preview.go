@@ -1,12 +1,15 @@
 package server
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 
 	"ai-whiteboard/internal/agent"
 	"ai-whiteboard/internal/chats"
@@ -34,7 +37,7 @@ func (s *Server) previewScope(chat, branch, sid string) (preview.Scope, chats.Pr
 	if workspace := subject.Workspace; sameFolder(workspace, s.App.Home) || insideFolder(workspace, s.App.DataDir) {
 		return scope, subject, &preview.Error{Code: "project_required", Message: "Choose a project workspace for this chat to use Browser Preview."}
 	}
-	scope.Workspace, scope.Kind = subject.Workspace, subject.Kind
+	scope.Workspace, scope.Kind, scope.Project = subject.Workspace, subject.Kind, subject.Project
 	return scope, subject, nil
 }
 
@@ -83,6 +86,57 @@ func (s *Server) clientPreviewScope(w http.ResponseWriter, r *http.Request, args
 	return scope, subject, true
 }
 
+// previewSeen records the preview tools an agent's token has listed or called. A working
+// call confirms a tool even when the agent adapter never reported discovery.
+var (
+	previewSeen   = map[string]map[string]bool{}
+	previewSeenMu sync.Mutex
+)
+
+func seenKey(scope preview.Scope) string {
+	return scope.Chat + "\x00" + scope.Branch + "\x00" + scope.SID
+}
+
+func markPreviewSeen(scope preview.Scope, names ...string) {
+	previewSeenMu.Lock()
+	defer previewSeenMu.Unlock()
+	m := previewSeen[seenKey(scope)]
+	if m == nil {
+		m = map[string]bool{}
+		previewSeen[seenKey(scope)] = m
+	}
+	for _, n := range names {
+		m[n] = true
+	}
+}
+
+func (s *Server) report(scope preview.Scope, subject chats.PreviewSubject) []preview.Status {
+	out := report(subject)
+	previewSeenMu.Lock()
+	names := make([]string, 0)
+	for n := range previewSeen[seenKey(scope)] {
+		names = append(names, n)
+	}
+	previewSeenMu.Unlock()
+	slices.Sort(names)
+	known := map[string]bool{}
+	for _, st := range out {
+		known[strings.TrimPrefix(st.Name, "mcp__preview__")] = true
+	}
+	for _, n := range names {
+		if !known[n] {
+			out = append(out, preview.Status{Name: n, State: "discovered"})
+		}
+	}
+	return out
+}
+
+// PreviewScopeBusy tells the idle lease that the agent owning a scope is in a turn.
+func (s *Server) PreviewScopeBusy(scope preview.Scope) bool {
+	_, subject, err := s.previewScope(scope.Chat, scope.Branch, scope.SID)
+	return err == nil && subject.Busy
+}
+
 func report(subject chats.PreviewSubject) []preview.Status {
 	var out []preview.Status
 	for _, t := range subject.Tools {
@@ -100,7 +154,7 @@ func (s *Server) previewOverview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, s.Preview.Overview(scope, r.Header.Get(ClientHeader), report(subject)))
+	writeJSON(w, s.Preview.Overview(scope, r.Header.Get(ClientHeader), s.report(scope, subject)))
 }
 
 func (s *Server) previewAction(w http.ResponseWriter, r *http.Request) {
@@ -114,7 +168,7 @@ func (s *Server) previewAction(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := previewString(args, "action")
-	result, err := s.callPreview(scope, subject, action, r.Header.Get(ClientHeader), args)
+	result, err := s.callPreview(r.Context(), scope, subject, action, r.Header.Get(ClientHeader), args)
 	if err != nil {
 		writePreviewError(w, err)
 		return
@@ -148,18 +202,29 @@ func (s *Server) previewFrame(w http.ResponseWriter, r *http.Request) {
 }
 
 func approvalResponse(a preview.Approval) map[string]any {
-	return map[string]any{"state": "approval_required", "approvalId": a.ID, "kind": a.Kind, "description": a.Description, "launch": a.Launch, "origin": a.Origin,
-		"message": "Approve this request in the Tandem Preview pane, then check preview_list."}
+	return map[string]any{"state": "approval_required", "approvalId": a.ID, "kind": a.Kind, "description": a.Description, "launch": a.Launch, "origin": a.Origin, "url": a.URL,
+		"message": "Still waiting for the user to answer this approval in the chat or the Tandem Preview pane. Call the same tool again to keep waiting; do not start the server through the shell."}
 }
 
-func (s *Server) callPreview(scope preview.Scope, subject chats.PreviewSubject, action, client string, args map[string]any) (any, error) {
+func (s *Server) callPreview(ctx context.Context, scope preview.Scope, subject chats.PreviewSubject, action, client string, args map[string]any) (any, error) {
+	if client == "" {
+		// An agent's call waits for the person's answer instead of polling.
+		switch action {
+		case "start", "restart", "navigate", "new_tab":
+			return s.Preview.CallWait(ctx, func() (any, error) { return s.callPreviewNow(scope, subject, action, client, args) })
+		}
+	}
+	return s.callPreviewNow(scope, subject, action, client, args)
+}
+
+func (s *Server) callPreviewNow(scope preview.Scope, subject chats.PreviewSubject, action, client string, args map[string]any) (any, error) {
 	m := s.Preview
 	id := previewString(args, "previewId")
 	switch action {
 	case "list":
-		return m.Overview(scope, client, report(subject)), nil
+		return m.Overview(scope, client, s.report(scope, subject)), nil
 	case "tools":
-		out := m.Overview(scope, client, report(subject))
+		out := m.Overview(scope, client, s.report(scope, subject))
 		return map[string]any{"tools": out.Tools, "runtime": out.Runtime}, nil
 	case "start":
 		req, err := preview.ReadLaunchRequest(args)
@@ -177,7 +242,19 @@ func (s *Server) callPreview(scope preview.Scope, subject chats.PreviewSubject, 
 	if client != "" {
 		switch action {
 		case "approve", "deny":
-			return m.Approve(scope, previewString(args, "approvalId"), action == "approve")
+			mode := previewString(args, "mode")
+			if action == "deny" {
+				mode = "deny"
+			} else if mode == "" {
+				mode = "once"
+			}
+			return m.Decide(scope, previewString(args, "approvalId"), mode)
+		case "keep", "unkeep":
+			return m.Keep(scope, id, action == "keep")
+		case "grants":
+			return map[string]any{"grants": m.Grants(scope)}, nil
+		case "revoke":
+			return map[string]any{"revoked": m.Revoke(scope, previewString(args, "grantKind"), previewString(args, "key"))}, nil
 		case "take", "release":
 			return m.Control(scope, id, client, action == "take")
 		case "grant_origin":
@@ -202,7 +279,7 @@ func writePreviewError(w http.ResponseWriter, err error) {
 		fail(w, err, http.StatusBadRequest)
 	case "approval_missing", "preview_missing":
 		writeErrorCode(w, http.StatusNotFound, err.Error(), code)
-	case "controlled", "not_ready", "stopping", "launch_changed", "preview_limit":
+	case "controlled", "not_ready", "stopping", "launch_changed", "preview_limit", "denied", "approval_expired":
 		writeErrorCode(w, http.StatusConflict, err.Error(), code)
 	case "permission", "forbidden_origin", "project_required":
 		writeErrorCode(w, http.StatusForbidden, err.Error(), code)
@@ -254,10 +331,15 @@ func (s *Server) previewMCP(w http.ResponseWriter, r *http.Request) {
 		available := []preview.Tool{}
 		if err == nil && scope.Kind == caller.Kind {
 			available = preview.Tools()
+			names := make([]string, 0, len(available))
+			for _, t := range available {
+				names = append(names, t.Name)
+			}
+			markPreviewSeen(scope, names...)
 		}
 		resp["result"] = map[string]any{"tools": available}
 	case "tools/call":
-		bits, err := s.previewMCPCall(caller, rq.Params.Name, rq.Params.Arguments)
+		bits, err := s.previewMCPCall(r.Context(), caller, rq.Params.Name, rq.Params.Arguments)
 		if err != nil {
 			bits = []map[string]any{{"type": "text", "text": err.Error()}}
 		}
@@ -268,7 +350,7 @@ func (s *Server) previewMCP(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, resp)
 }
 
-func (s *Server) previewMCPCall(caller chats.Caller, name string, args map[string]any) ([]map[string]any, error) {
+func (s *Server) previewMCPCall(ctx context.Context, caller chats.Caller, name string, args map[string]any) ([]map[string]any, error) {
 	action := preview.ToolAction(name)
 	if action == "" {
 		return nil, errors.New("unknown Browser Preview tool")
@@ -280,7 +362,8 @@ func (s *Server) previewMCPCall(caller chats.Caller, name string, args map[strin
 	if scope.Kind != caller.Kind || !subject.Active {
 		return nil, errors.New("this agent session no longer owns the preview")
 	}
-	result, err := s.callPreview(scope, subject, action, "", args)
+	result, err := s.callPreview(ctx, scope, subject, action, "", args)
+	markPreviewSeen(scope, name) // the agent reached the tool, whatever it returned
 	if err != nil {
 		return nil, err
 	}

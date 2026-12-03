@@ -11,6 +11,7 @@ import { ChatHeader } from "./Header.tsx";
 import { Thread } from "./Thread.tsx";
 import { chatMarkdownEnv } from "./env.ts";
 import { useChatParts } from "./parts.tsx";
+import { PreviewApprovals } from "../preview/PreviewApprovals.tsx";
 
 export function ChatView({ chat }: { chat: string }) {
   const parts = useChatParts();
@@ -23,6 +24,7 @@ export function ChatView({ chat }: { chat: string }) {
         <ChatHeader chatId={chat} />
         <Thread chatId={chat} />
         <parts.Banner chat={chat} />
+        <PreviewApprovals chat={chat} />
         <parts.AboveComposer chat={chat} />
         <parts.Composer chat={chat} />
       </View>

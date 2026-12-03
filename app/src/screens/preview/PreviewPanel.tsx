@@ -8,9 +8,11 @@ import { Text } from "../../ui/Text.tsx";
 import { useTokens } from "../../ui/theme.tsx";
 import { usePhone } from "../../ui/useLayout.ts";
 import { previewAPI, type BrowserPreview, type PreviewAction, type PreviewReply, type PreviewScope, type PreviewTool } from "./api.ts";
+import { PreviewApprovalCard } from "./PreviewApprovalCard.tsx";
+import { PreviewGrants } from "./PreviewGrants.tsx";
 import { PreviewPage } from "./PreviewPage.tsx";
 import { PreviewScreenshot } from "./PreviewScreenshot.tsx";
-import { launchCommand, PreviewSetup, type Device } from "./PreviewSetup.tsx";
+import { PreviewSetup, type Device } from "./PreviewSetup.tsx";
 import { errorText, usePreviewInventory } from "./session.ts";
 
 type Page = "browser" | "setup" | "logs" | "tools";
@@ -38,7 +40,7 @@ export function PreviewPanel({ scope, onClose }: { scope: PreviewScope; onClose(
   const previews = inventory?.previews ?? [];
   const preview = previews.find((p) => p.id === selected) ?? previews.find((p) => p.state === "ready" || p.state === "attached") ?? previews[0];
   const visible = !preview && page === "browser" ? "setup" : page;
-  const pending = inventory?.approvals?.[0];
+  const approvals = inventory?.approvals ?? [];
   const locked = busy || !!loadError || !inventory;
 
   const release = useRef(() => {});
@@ -87,6 +89,10 @@ export function PreviewPanel({ scope, onClose }: { scope: PreviewScope; onClose(
           {preview?.name && <Text size={13} tone="muted" numberOfLines={1}>{preview.name}{preview.state ? ` · ${preview.state.replaceAll("_", " ")}` : ""}</Text>}
         </View>
         {busy && <ActivityIndicator size="small" color={t.muted} />}
+        {preview && (preview.state === "ready" || preview.state === "starting") && <Button label={preview.pinned ? "📌 Keep running" : "Keep running"} size={size}
+          tone="ghost" on={preview.pinned} title="Keep this preview running instead of stopping it when idle" disabled={locked}
+          onPress={() => void act({ action: preview.pinned ? "unkeep" : "keep", previewId: preview.id })} />}
+        {!!preview?.stopsIn && !preview.pinned && <Text size={12} tone="muted">Stops in {Math.max(1, Math.ceil(preview.stopsIn / 60))} min</Text>}
         <Button label="×" title="Close Browser Preview" testID="preview-close" size={size} tone="ghost" onPress={onClose} />
       </View>
       <View style={[styles.toolbar, { borderColor: t.line }]}>
@@ -104,21 +110,16 @@ export function PreviewPanel({ scope, onClose }: { scope: PreviewScope; onClose(
         <Button label="Retry" size={size} onPress={refresh} />
       </View> : !inventory ? <View style={styles.message}><Text size={13} tone="muted" accessibilityLiveRegion="polite">Checking preview tools…</Text></View> : null}
       {operationError && <View style={styles.message}><Text size={13} tone="danger" accessibilityRole="alert" selectable>{operationError}</Text></View>}
-      {pending && <View style={[styles.approval, { borderColor: t.line, backgroundColor: t.panel }]}>
-        <Text size={14} weight="600">{pending.kind === "origin" || pending.origin ? "Allow this origin?" : "Allow this preview launch?"}</Text>
-        {!!pending.description && <Text size={13} selectable>{pending.description}</Text>}
-        {!!pending.origin && <Text size={13} selectable mono>{pending.origin}</Text>}
-        {pending.launch && <Text size={13} selectable mono>{launchCommand(pending.launch)}{"\n"}{pending.launch.cwd}</Text>}
-        {!!pending.launch?.envKeys?.length && <Text size={13} selectable>Environment variables · {pending.launch.envKeys.join(", ")}</Text>}
-        <View style={styles.actions}>
-          <Button label="Allow" size={size} disabled={locked} tone="primary" onPress={() => void act({ action: "approve", approvalId: pending.id })} />
-          <Button label="Deny" size={size} disabled={locked} onPress={() => void act({ action: "deny", approvalId: pending.id })} />
-        </View>
-      </View>}
+      {approvals.map((pending) => <View key={pending.id} style={styles.approval}>
+        <PreviewApprovalCard approval={pending} disabled={locked}
+          who={pending.sid && pending.sid !== scope.sid ? "subagent" : undefined}
+          onAnswer={(mode) => void act(mode === "deny" ? { action: "deny", approvalId: pending.id } : { action: "approve", approvalId: pending.id, mode })} />
+      </View>)}
 
       {visible === "browser" && preview && <PreviewPage key={preview.id} scope={scope} preview={preview} busy={locked} enabled={foreground && !loadError}
         act={act} onError={(error) => { setOperationError(error); refresh(); }} />}
-      {visible === "setup" && <PreviewSetup inventory={inventory} preview={preview} device={device} chooseDevice={setDevice} busy={locked} act={act} />}
+      {visible === "setup" && <PreviewSetup inventory={inventory} preview={preview} device={device} chooseDevice={setDevice} busy={locked} act={act}
+        extra={<PreviewGrants scope={scope} />} />}
       {visible === "logs" && <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.actions}>
           {LOGS.map(({ action, label }) => <Button key={action} label={label} size={size} on={logs?.action === action}
@@ -169,7 +170,7 @@ const styles = StyleSheet.create({
   choice: { maxWidth: 190 },
   scroll: { padding: 12, gap: 12 },
   message: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", paddingHorizontal: 12, paddingVertical: 6, gap: 8 },
-  approval: { borderWidth: 1, borderRadius: 8, marginHorizontal: 10, marginTop: 8, padding: 8, gap: 5 },
+  approval: { marginHorizontal: 10, marginTop: 8 },
   actions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 5 },
   tool: { borderBottomWidth: 1, paddingBottom: 8, alignItems: "flex-start", gap: 6 },
   capture: { flexDirection: "row", alignItems: "center", borderTopWidth: 1, paddingHorizontal: 8, justifyContent: "space-between" },

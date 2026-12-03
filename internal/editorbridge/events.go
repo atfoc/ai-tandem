@@ -65,6 +65,9 @@ var Events = map[string]Rule{
 	"chat_items":   {Class: Content, Per: PerChat},
 	"sub":          {Class: Content, Per: PerChat},
 	"sub_items":    {Class: Content, Per: PerChat},
+
+	// Pending Browser Preview approvals and live previews of a chat, whole, after every change.
+	"preview_state": {Class: Content, Per: PerChat},
 }
 
 // Item names a chat or a board: what a client follows and what a per-item event is about.
