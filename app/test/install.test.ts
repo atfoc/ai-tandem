@@ -94,6 +94,7 @@ test("known failures are explained, and an unknown one is not made up", () => {
   assert.match(explainFailure("ERROR: Your team has no devices from which to generate a provisioning profile."), /unlock/);
   assert.match(explainFailure("The device has Developer Mode disabled."), /Developer Mode/);
   assert.match(explainFailure("Verify that the profile has not been explicitly trusted by the user"), /Trust/);
+  assert.match(explainFailure("{ platform:iOS, arch:arm64, id:x, name:y, error:The developer disk image could not be mounted on this device. }"), /Unlock/);
   assert.match(explainFailure("adb: failed to install app.apk: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]"), /adb uninstall/);
   assert.match(explainFailure("Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]"), /Install via USB/);
   assert.equal(explainFailure("BUILD FAILED: some error nobody foresaw"), "");

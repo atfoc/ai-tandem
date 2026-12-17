@@ -282,7 +282,9 @@ There is no download: you build AI Whiteboard from source.
 
 - macOS to build the macOS desktop app; macOS or Linux to build the Windows one. The server alone
   builds for Linux too.
-- Go 1.25+
+- Go 1.25+. Check with `go version`: a Go older than 1.21 on your `PATH` (for example an old
+  `/usr/local/go`) does not download the newer toolchain that `go.mod` asks for, and the build fails.
+  On a Mac, `brew install go` and put `/opt/homebrew/bin` before the old Go on your `PATH`.
 - Node.js 22.19+ and npm
 - At least one agent CLI, installed and logged in:
   [Claude Code](https://claude.com/claude-code) (`claude`), the
@@ -327,6 +329,44 @@ app's own; an iOS install needs an Apple Account signed in to Xcode, a free one 
 node app/scripts/install.mjs --platform android
 node app/scripts/install.mjs --platform ios --device "Ana's iPhone"
 ```
+
+For an iPhone or iPad, the script also needs:
+
+- **Xcode and CocoaPods** (`brew install cocoapods`).
+- **The id of the team that signs it**, in the environment: `export AIWB_IOS_TEAM_ID=ABCDE12345`.
+  Xcode › Settings › Accounts lists your teams. This command prints every team Xcode knows, with
+  its id and whether it is the free personal team:
+
+  ```sh
+  defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier | grep -E 'isFreeProvisioningTeam|teamID|teamName' | paste - - - | sort -u
+  ```
+
+  A free personal team's install expires after 7 days; run the script again then. A paid team's
+  lasts about a year, and the first build registers the device and the bundle id with that team.
+- **The device on a cable, unlocked, for the whole run.** Xcode mounts its developer disk image on
+  the device before it builds, and it cannot while the device is locked: the build then stops with
+  "The developer disk image could not be mounted on this device". Unlock it and run again. The first
+  time, answer "Trust This Computer", and turn on Developer Mode (Settings › Privacy & Security)
+  if asked. `node app/scripts/install.mjs --platform ios --check` checks all of this without building.
+
+If iOS says "Untrusted Developer" when the app opens: Settings › General › VPN & Device Management ›
+your Apple Development entry › Trust.
+
+**Connect the phone to your Mac's server.** The app on a phone adds a server by scanning a QR code
+that holds the server's addresses, the fingerprint of its certificate and its secret.
+`scripts/server-code.sh` draws it with `qrencode` (`brew install qrencode`). With the Mac app
+installed and its server set up, run this from the repo root (it uses the set-up script of the
+app in `~/Applications` or `/Applications`):
+
+```sh
+sh scripts/server-code.sh
+```
+
+In the app on the phone open **Servers**,
+**Add server**, **Scan QR code**, and accept the fingerprint only when it is the one printed under the
+code. Then clear the terminal (Cmd-K): whoever has the code has the server. The phone must reach the
+Mac on its network or a VPN, on port 4748; with the macOS firewall on, allow `ai-whiteboard` when
+macOS asks.
 
 ## How it works
 

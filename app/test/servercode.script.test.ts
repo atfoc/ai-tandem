@@ -4,7 +4,7 @@
 // input in a file of the test's own, so that the text of the code can be read back by the app's parser (packages/core/src/logic/servercode.ts).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -34,10 +34,12 @@ function rig(qrencode: boolean) {
   const server = join(root, "ai-whiteboard");
   writeFileSync(server, `#!/bin/sh\ncase "$1" in\n  remote) cat "${FIX}remote-setup-raw.txt" ;;\n  secret) cat "${FIX}secret-line.txt" ;;\nesac\n`);
   chmodSync(server, 0o755);
-  const run = (args: string[], input?: string) => spawnSync(join(bin, "sh"), [SCRIPT, ...args], {
-    cwd: work, input, encoding: "utf8", env: Object.assign(Object.create(null), { PATH: bin, HOME: root, TMPDIR: root, AIWB_SERVER_BIN: server }),
+  // serverBin false: no AIWB_SERVER_BIN, so setup-remote.sh has only the server programs it finds on disk (as from a checkout).
+  const run = (args: string[], input?: string, serverBin = true) => spawnSync(join(bin, "sh"), [SCRIPT, ...args], {
+    cwd: work, input, encoding: "utf8",
+    env: Object.assign(Object.create(null), { PATH: bin, HOME: root, TMPDIR: root }, serverBin ? { AIWB_SERVER_BIN: server } : {}),
   });
-  return { root, work, out, run, files: () => readdirSync(root).sort() };
+  return { root, work, out, server, run, files: () => readdirSync(root).sort() };
 }
 
 test("piped: the code is the text the app reads, qrencode is handed it on its standard input and not in an argument", () => {
@@ -66,6 +68,30 @@ test("run without a pipe: it runs setup-remote.sh itself, from beside the script
   assert.ok(read.ok);
   assert.equal(read.code.secret, SECRET);
   assert.deepEqual(read.code.addresses, ["https://mac.example.net:4790", "https://192.168.0.20:4790", "https://10.0.0.5:4790"]);
+});
+
+test("run from a checkout: the repo's setup-remote.sh has no server program, so the installed app's is used", () => {
+  const r = rig(true);
+  const app = join(r.root, "Applications/AI Whiteboard.app/Contents");
+  spawnSync("mkdir", ["-p", join(app, "Resources/remote"), join(app, "MacOS")]);
+  copyFileSync(SETUP, join(app, "Resources/remote/setup-remote.sh"));
+  copyFileSync(r.server, join(app, "MacOS/ai-whiteboard"));
+  chmodSync(join(app, "MacOS/ai-whiteboard"), 0o755);
+  const done = r.run([], undefined, false);
+  assert.equal(done.status, 0, done.stderr);
+  const read = parseServerCode(readFileSync(r.out, "utf8"));
+  assert.ok(read.ok);
+  assert.equal(read.code.secret, SECRET);
+});
+
+test("run from a checkout with no app installed: it says what to install, draws nothing and prints nothing of the secret", () => {
+  const r = rig(true);
+  const done = r.run([], undefined, false);
+  assert.equal(done.status, 1);
+  assert.match(done.stderr, /no ai-whiteboard program with it/);
+  assert.match(done.stderr, /scripts\/install-app\.sh/);
+  assert.equal(done.stdout, "");
+  assert.ok(!existsSync(r.out), "a code was drawn for nothing");
 });
 
 test("--address puts the chosen addresses in the code; one that is none of the server's is refused, and no code is drawn", () => {

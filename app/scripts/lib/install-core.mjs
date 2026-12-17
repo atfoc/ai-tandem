@@ -123,6 +123,8 @@ const RULES = [
     "The device does not trust you yet. On the device: Settings > General > VPN & Device Management > your Apple Development entry > Trust. Then open the app (or run again)."],
   [/device is locked|is locked|Unlock .* to continue|kAMDMobileImageMounterDeviceLocked|DeviceLocked/i,
     "The device is locked. Unlock it and keep it awake, then run again."],
+  [/developer disk image could not be mounted/i,
+    "Xcode could not mount its developer disk image on the device, which it cannot do while the device is locked. Unlock it, keep it awake for the whole run, and run again."],
   [/not paired|Trust This Computer|failed to pair|pairing (?:failed|required)/i, "Pair the device: connect it by cable, unlock it and answer \"Trust This Computer\" on it; then run again."],
   [/xcodebuild: error: Unable to find a destination|Unable to find a device matching|Could not find .* device/i,
     "Xcode does not see the device. Connect it by cable, unlock it, check xcrun devicectl list devices, and run again."],
