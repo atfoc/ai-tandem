@@ -4,7 +4,9 @@
 # setup-remote.sh prints them. It is drawn with `qrencode`; without it the script says how to get it, and prints nothing of the secret.
 #
 #   sh server-code.sh [--home DIR] [--address URL]...     runs setup-remote.sh (found beside this script, in remote/ beside it, or in
-#                                                         the app bundle on a Mac) and draws its answer. Run again it changes nothing.
+#                                                         the app bundle on a Mac; the first that has a server program with it, so
+#                                                         from a checkout the installed app's) and draws its answer. Run again it
+#                                                         changes nothing.
 #   sh setup-remote.sh | sh server-code.sh -              draws the output of a set-up that was run before (or on another machine)
 #
 #   --home DIR      the data folder of the server (default ~/.ai-whiteboard), passed to setup-remote.sh
@@ -69,17 +71,32 @@ done
 if [ -n "$from_stdin" ]; then
   out=$(cat)
 else
+  # A setup-remote.sh is taken only when it can find a server program, as it looks for one (AIWB_SERVER_BIN, beside it, or in the app
+  # bundle around it): the copy in a checkout's scripts/remote has none, so from a checkout the installed app's is used.
+  has_server() {
+    [ -n "${AIWB_SERVER_BIN-}" ] && return 0
+    d=$(dirname -- "$1")
+    [ -x "$d/ai-whiteboard" ] || [ -x "$d/../../MacOS/ai-whiteboard" ]
+  }
   setup=
+  found=
   for c in "$dir/setup-remote.sh" "$dir/remote/setup-remote.sh" \
     "$HOME/Applications/AI Whiteboard.app/Contents/Resources/remote/setup-remote.sh" \
     "/Applications/AI Whiteboard.app/Contents/Resources/remote/setup-remote.sh"; do
-    if [ -f "$c" ]; then
+    [ -f "$c" ] || continue
+    [ -n "$found" ] || found=$c
+    if has_server "$c"; then
       setup=$c
       break
     fi
   done
   if [ -z "$setup" ]; then
-    echo "server-code.sh: no setup-remote.sh beside this script. Run it where the server's folder is, or pass its output: sh setup-remote.sh | sh server-code.sh -" >&2
+    if [ -n "$found" ]; then
+      echo "server-code.sh: found $found, but no ai-whiteboard program with it, and no AI Whiteboard app in ~/Applications or /Applications." >&2
+      echo "Install the app (scripts/build-app.sh, then scripts/install-app.sh), build the server (scripts/build-server.sh), or pass the output of a set-up: sh setup-remote.sh | sh server-code.sh -" >&2
+    else
+      echo "server-code.sh: no setup-remote.sh beside this script. Run it where the server's folder is, or pass its output: sh setup-remote.sh | sh server-code.sh -" >&2
+    fi
     exit 1
   fi
   code=0
