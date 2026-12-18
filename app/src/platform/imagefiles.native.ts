@@ -16,3 +16,9 @@ export async function takePhotoFiles(): Promise<{ files: Picked[]; skipped: Refu
   const { takePhoto } = await import("./imagepick.native.ts"); // (loaded when used: the module reaches the native modules, which a Node test has none of)
   return fromDesktop(await takePhoto(), { asBytes: true });
 }
+
+/** A paste of images into the box (ChipInput.native.tsx, over the `aiwb-paste` module): the files it wrote, answered as the picker answers. */
+export async function pastedImageFiles(uris: readonly string[]): Promise<{ files: Picked[]; skipped: Refused[] }> {
+  const { readPasted } = await import("./imagepick.native.ts"); // (loaded when used, as takePhotoFiles's)
+  return fromDesktop(await readPasted(uris), { asBytes: true });
+}

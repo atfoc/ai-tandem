@@ -65,6 +65,8 @@ export type FieldProps = {
   /** ChipInputProps.look and accessoryId, as given (the native field draws with them; the gallery's web field ignores them). */
   look?: ChipInputProps["look"];
   accessoryId?: string;
+  /** ChipInputProps.onImages, as given (the native field takes pasted images with it; the gallery's web field ignores it). */
+  onImages?: ChipInputProps["onImages"];
 };
 
 /** What the field shows after a change, for the checks (the gallery's readouts, the device runner's collector). */
@@ -302,6 +304,7 @@ export const ChipDocInput = forwardRef<ChipInputHandle, ChipDocInputProps>(funct
       tabWidth={props.tabWidth ?? props.editing?.tabWidth}
       look={props.look}
       accessoryId={props.accessoryId}
+      onImages={props.onImages}
     />
   );
 });

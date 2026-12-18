@@ -473,10 +473,10 @@ function ComposerOf({ chatId, branch }: { chatId: string; branch: string }) {
   // (the phone's box holds the plain text and the references stand as chips in the context row: screens/board/RefBox.tsx)
   const box = phone ? (
     <RefBox ref={input as ReactRef<RefBoxHandle>} placeholder={placeholder} locked={readOnly} readOnly={readOnly} onChange={onChange} onKey={onKey}
-      onImages={parts.ImageStrip ? (files) => add(files) : undefined} testID="composer-input" size="phone" onRefs={setBoxRefs} editing={editing} tabWidth={settings.tabWidth} />
+      onImages={parts.ImageStrip ? (files, skipped) => add(files, skipped) : undefined} testID="composer-input" size="phone" onRefs={setBoxRefs} editing={editing} tabWidth={settings.tabWidth} />
   ) : (
     <ChipInput ref={input} placeholder={placeholder} locked={readOnly} readOnly={readOnly} onChange={onChange} onKey={onKey}
-      onImages={parts.ImageStrip ? (files) => add(files) : undefined} testID="composer-input" size={undefined} editing={editing} tabWidth={settings.tabWidth} />
+      onImages={parts.ImageStrip ? (files, skipped) => add(files, skipped) : undefined} testID="composer-input" size={undefined} editing={editing} tabWidth={settings.tabWidth} />
   );
 
   // Indent over the soft keyboard (iOS, Android: it has no Tab), right under the box, while the box edits like code and is
