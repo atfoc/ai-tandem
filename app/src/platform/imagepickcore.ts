@@ -2,7 +2,7 @@
 // answers (`DesktopPick`), with the checks of `desktop/lib.js` `pickImages`: the type is taken from the bytes, at most
 // 5 MB, at most as many as a message takes. The composer's checks (`logic/chatimage.ts`) then apply as for every way in.
 // The picker and the file system are given, so that the tests can give fakes; imagepick.native.ts gives the real ones.
-import { IMAGES_PER_MESSAGE, IMAGE_MAX_BYTES, type DesktopPick } from "@aiwb/core/logic/chatimage.ts";
+import { IMAGES_PER_MESSAGE, IMAGE_MAX_BYTES, PASTED_NAME, type DesktopPick } from "@aiwb/core/logic/chatimage.ts";
 
 import type { FsFile } from "./picturecache.ts";
 
@@ -54,6 +54,12 @@ async function readAssets(assets: PickedAsset[], fs: PickFs): Promise<DesktopPic
     }
   }
   return { files, skipped };
+}
+
+/** A paste of images into the box (the `aiwb-paste` module's files in the app's cache): read and checked as the library's pick is, each
+ *  named as a pasted picture is (PASTED_NAME). The files stay where they are: each is its image's thumbnail while it uploads. */
+export function readPastedWith(uris: readonly string[], fs: PickFs): Promise<DesktopPick> {
+  return readAssets(uris.map((uri) => ({ uri, fileName: PASTED_NAME })), fs);
 }
 
 export async function pickImagesWith(picker: ImagePickerPort, fs: PickFs): Promise<DesktopPick> {

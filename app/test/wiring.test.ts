@@ -330,7 +330,7 @@ test("the line under the composer is a refusal's own sentence, else the chat's e
 test("a chat's composer takes pasted images and has the attach button", () => {
   const strip = dir("screens/composerimages"), box = file("platform/chipinput/ChipInput.web.tsx");
   // both ways go through the one check
-  assert.ok(composerTsx.includes("onImages={parts.ImageStrip ? (files) => add(files) : undefined}"));
+  assert.ok(composerTsx.includes("onImages={parts.ImageStrip ? (files, skipped) => add(files, skipped) : undefined}"));
   assert.ok(/pick\(\)\.then\(\(r\) => \{ if \(r\.files\.length \|\| r\.skipped\.length\) add\(r\.files, r\.skipped\)/.test(composerTsx) || composerTsx.includes("add(r.files, r.skipped)"));
   assert.ok(composerTsx.includes("addImages(chatId, branch, files, { has: held().images, off: noAdd?.line, skipped });"));
   assert.equal(count(composer, /addImages\(/g), 1, "the one place that calls it");

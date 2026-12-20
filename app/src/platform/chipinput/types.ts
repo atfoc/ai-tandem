@@ -16,7 +16,7 @@
 //  - while `locked` or `readOnly` nothing is put in or taken out; a read-only box still shows its chips, and its text can
 //    be selected and copied.
 // Undo of a chip is not required (C-RF-20).
-import type { Picked } from "@aiwb/core/logic/chatimage.ts";
+import type { Picked, Refused } from "@aiwb/core/logic/chatimage.ts";
 import type { EditingSettings, TabWidth } from "@aiwb/core/logic/editing.ts";
 import type { Ref } from "@aiwb/core/logic/refs.ts";
 
@@ -70,8 +70,9 @@ export type ChipInputProps = {
    *  copied. */
   readOnly?: boolean;
   /** Image files were pasted, and the paste is theirs (core logic/chatimage.ts pastedImages). A box without it takes no
-   *  image: its paste is the plain text. Web only: native pastes images through the picker (K4). */
-  onImages?(files: Picked[]): void;
+   *  image: its paste is the plain text. On iOS and Android the `aiwb-paste` module takes the paste (imagepaste.ts): its files are read as
+   *  the picker's, and `skipped` names the ones that could not be (too large, not an image, unreadable), for the composer's error line. */
+  onImages?(files: Picked[], skipped?: Refused[]): void;
   /** The box's testID (AD-80); the chips in it are "ref-chip", each with dataSet {kind: "selection" | "point"}. */
   testID?: string;
   /** What a screen reader calls the box (the prompt library's "Text"). Unset: on iOS and Android the testID, as before (the device

@@ -47,7 +47,12 @@
 //    on the iPhone simulator and the Android emulator (typing, tab widths, Enter, the key row's Indent (and its Outdent key, since
 //    removed), a chip, the height; the list is in the module's README). Not verified: a real device, IME composition, dictation,
 //    autocorrect replacing a word next to an indent.
-//  - No image paste (onImages is web only; K4 takes images through the picker).
+//  - Image paste (onImages): the local module aiwb-paste takes a paste of images into the box (app/modules/aiwb-paste; the field's side is
+//    imagepaste.ts), attached at the TextInput's onLayout as the indent is. On iOS Paste is offered when the clipboard holds a picture
+//    (UIKit offers it only for a text); on Android the context menu's Paste, a drop and a keyboard's image come through. The images are
+//    the paste unless the clipboard also has a text both plain and rich (a copy out of a page), as on the web. Their files are read as
+//    the picker's (imagepickcore.ts readPastedWith) and handed to onImages; the composer's checks then apply as for every way in. In a
+//    build without the module, images come through the picker only.
 //  - A tap on a chip's label puts the platform's caret inside it first (iOS: at the end of the tapped word); the box then
 //    moves it to the nearer edge, so a frame with the caret inside a chip is not excluded. On Android the move waits for the
 //    double-tap time (NativeField.tapSnapDelay; the document has the edge at once): a sooner move made the second tap of a
@@ -69,6 +74,8 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { findNodeHandle, Platform, StyleSheet, Text, TextInput, type NativeSyntheticEvent, type TextInputKeyPressEventData, type TextInputSelectionChangeEventData } from "react-native";
 
+import { IMAGE_MAX_BYTES } from "@aiwb/core/logic/chatimage.ts";
+
 import { MONO } from "../../ui/fonts.ts";
 import { TYPE } from "../../ui/metrics.ts";
 import { BASE_SIZE } from "../../ui/Text.tsx";
@@ -76,6 +83,9 @@ import { reportRaw, reportState } from "../../dev/chipreport.ts";
 import { useTokens } from "../../ui/theme.tsx";
 import { onKey, takeTab } from "../keys.native.ts";
 import AiwbIndent from "../../../modules/aiwb-indent/src/AiwbIndentModule.ts";
+import AiwbPaste from "../../../modules/aiwb-paste/src/AiwbPasteModule.ts";
+import { pastedImageFiles } from "../imagefiles.native.ts";
+import { imagePasteOver, type ImagePaste } from "./imagepaste.ts";
 import { clampHeight, hangOver, type Hang } from "./hang.ts";
 import { ChipDocInput, type FieldHandle, type FieldProps } from "./ChipDocInput.tsx";
 import type { ChipInputHandle, ChipInputProps } from "./types.ts";
@@ -92,10 +102,12 @@ export const PHONE_FIELD_HEIGHT = { min: PHONE_LINE + 6, max: 6 * PHONE_LINE + 6
 
 /** The hanging indent's controllers over the native module (null in a build without it: hang.ts then does nothing). */
 const newHang = hangOver(AiwbIndent);
+/** The controllers of the image paste over the native module (null in a build without it: imagepaste.ts then does nothing). */
+const newPaste = imagePasteOver(AiwbPaste, IMAGE_MAX_BYTES);
 
 /** The native field: the runs as the TextInput's children. `phone`: the phone's box (17 pt, one line high to six, then it scrolls inside). */
 const makeField = (phone: boolean) => forwardRef<FieldHandle, FieldProps>(function NativeField(
-  { runs, selection, rev, onText, onSelection, onKeyPress, onFocusChange, placeholder, editable, readOnly, plain, testID, label, look, accessoryId, tabWidth = 0 },
+  { runs, selection, rev, onText, onSelection, onKeyPress, onFocusChange, placeholder, editable, readOnly, plain, testID, label, look, accessoryId, tabWidth = 0, onImages },
   ref,
 ) {
   const t = useTokens();
@@ -129,6 +141,21 @@ const makeField = (phone: boolean) => forwardRef<FieldHandle, FieldProps>(functi
     return () => { h.dispose(); if (hang.current === h) hang.current = null; };
   }, []);
   useEffect(() => { hang.current?.width(tabWidth); }, [tabWidth]);
+  // The image paste (imagepaste.ts), made in the mount effect as the indent's controller is: the box takes images while it has an
+  // onImages, and the files of a paste are read and handed to the latest one.
+  const paste = useRef<ImagePaste | null>(null);
+  const images = useRef(onImages);
+  images.current = onImages;
+  useEffect(() => {
+    const p = newPaste((uris) => {
+      void pastedImageFiles(uris).then((r) => { if (r.files.length || r.skipped.length) images.current?.(r.files, r.skipped); }, () => {});
+    });
+    paste.current = p;
+    p.set(!!images.current);
+    if (tag.current !== null) p.layout(tag.current);
+    return () => { p.dispose(); if (paste.current === p) paste.current = null; };
+  }, []);
+  useEffect(() => { paste.current?.set(!!onImages); }, [!!onImages]);
   // (the bounds are the field's own as `look` changes them: its least height, and none at the top for a box that grows with its
   // parent, where the height is the flex basis it grows or shrinks from)
   const bounds = phone ? PHONE_FIELD_HEIGHT : FIELD_HEIGHT;
@@ -151,7 +178,7 @@ const makeField = (phone: boolean) => forwardRef<FieldHandle, FieldProps>(functi
       // (the events go on to the composer's handlers on the box around the field: nothing stops them)
       onFocus={() => onFocusChange?.(true)}
       onBlur={() => onFocusChange?.(false)}
-      onLayout={() => { tag.current = findNodeHandle(input.current); hang.current?.layout(tag.current); }}
+      onLayout={() => { tag.current = findNodeHandle(input.current); hang.current?.layout(tag.current); paste.current?.layout(tag.current); }}
       {...(plain ? { autoCorrect: false, spellCheck: false, autoCapitalize: "none" as const } : {})}
       inputAccessoryViewID={accessoryId}
       style={[styles.field, phone && styles.phone, look && lookStyle(look), { color: t.text }, hung]}
